@@ -899,6 +899,29 @@ app.delete('/api/admin/users/:username',async (req:Request,res:Response)=>{
  try {await saveFleetUsers();res.json({success:true});}
  catch {fleetUsers.splice(index,0,target);res.status(507).json({error:'تعذر حفظ الحذف'});}
 });
+// Oil & Gas settings: company-scoped, transactional audit; no tracker protocol changes.
+async function ensureOilSafetyTables(){
+ if(!postgresPool)throw new Error('Database unavailable');
+ await postgresPool.query(`CREATE TABLE IF NOT EXISTS fleet_oil_safety (company_id text PRIMARY KEY, settings jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
+ CREATE TABLE IF NOT EXISTS fleet_oil_safety_audit (id bigserial PRIMARY KEY, company_id text NOT NULL, actor text NOT NULL, settings jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());`);
+}
+app.get('/api/oil-safety',async(req:Request,res:Response)=>{
+ const actor=managerScope(req);if(!actor?.companyId){res.sendStatus(403);return;}
+ try{await ensureOilSafetyTables();const result=await postgresPool!.query('SELECT settings FROM fleet_oil_safety WHERE company_id=$1',[actor.companyId]);res.setHeader('Cache-Control','no-store');res.json(result.rows[0]?.settings??null);}catch{res.sendStatus(503);}
+});
+app.put('/api/oil-safety',async(req:Request,res:Response)=>{
+ const actor=managerScope(req);if(!actor?.companyId){res.sendStatus(403);return;}
+ const {speedLimit,zone,journey}=req.body??{};
+ const validZone=zone===null||(zone&&Number.isFinite(zone.lat)&&Math.abs(zone.lat)<=90&&Number.isFinite(zone.lng)&&Math.abs(zone.lng)<=180&&Number.isFinite(zone.radius)&&zone.radius>=100&&zone.radius<=100000);
+ const validJourney=journey===null||(journey&&typeof journey.imei==='string'&&fleetAccess(req,journey.imei)&&typeof journey.destination==='string'&&journey.destination.trim().length>0&&journey.destination.length<=200&&typeof journey.eta==='string'&&Number.isFinite(Date.parse(journey.eta)));
+ if(!Number.isFinite(speedLimit)||speedLimit<5||speedLimit>160||!validZone||!validJourney){res.sendStatus(400);return;}
+ const settings={speedLimit,zone:zone?{lat:zone.lat,lng:zone.lng,radius:zone.radius}:null,journey:journey?{imei:journey.imei,destination:journey.destination,eta:journey.eta}:null};
+ try{await ensureOilSafetyTables();await postgresPool!.query(`WITH saved AS (INSERT INTO fleet_oil_safety(company_id,settings) VALUES($1,$2::jsonb) ON CONFLICT(company_id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now() RETURNING company_id,settings) INSERT INTO fleet_oil_safety_audit(company_id,actor,settings) SELECT company_id,$3,settings FROM saved`,[actor.companyId,JSON.stringify(settings),actor.user]);res.json({success:true});}catch{res.sendStatus(503);}
+});
+app.get('/api/oil-safety/audit',async(req:Request,res:Response)=>{
+ const actor=managerScope(req);if(!actor?.companyId){res.sendStatus(403);return;}
+ try{await ensureOilSafetyTables();const result=await postgresPool!.query('SELECT actor,settings,created_at FROM fleet_oil_safety_audit WHERE company_id=$1 ORDER BY id DESC LIMIT 100',[actor.companyId]);res.setHeader('Cache-Control','no-store');res.json(result.rows);}catch{res.sendStatus(503);}
+});
 // Every vehicle endpoint is tenant-scoped, including diagnostics and destructive actions.
 app.use('/api',(req:Request,res:Response,next)=>{
  const who=sessionIdentity(req);if(!who){res.sendStatus(401);return;}
