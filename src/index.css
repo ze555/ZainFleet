@@ -1507,3 +1507,15 @@
 .zf-login-new-security{display:flex;align-items:center;justify-content:center;gap:6px;border-top:1px solid #e2eaf3;padding-top:18px;margin-top:23px;color:#617a94;font-size:12px;text-align:center}
 @media(max-width:850px){.zf-login-new-shell{grid-template-columns:1fr;width:min(500px,100%);gap:20px;padding:18px;border-radius:24px}.zf-login-new-showcase{gap:12px}.zf-login-new-brand{align-self:center}.zf-login-new-intro{text-align:center}.zf-login-new-intro h2{font-size:25px}.zf-login-new-intro p{font-size:13px}.zf-login-new-eyebrow,.zf-login-new-illustration,.zf-login-new-benefits{display:none}.zf-login-new-card{padding:23px}.zf-login-new-card-top{margin-bottom:13px}.zf-login-new-subtitle{margin-bottom:20px}}
 @media(max-width:420px){.zf-daylight-login{padding:12px}.zf-login-new-shell{padding:12px;gap:15px}.zf-login-new-card{padding:18px}.zf-login-new-brand>span{width:42px;height:42px}.zf-login-new-intro h2{font-size:23px}.zf-login-new-card h1{font-size:25px}}
+
+/* Mobile drawer: keep the dim backdrop but use the common daylight palette inside. */
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900{background:#f9fcff!important;color:#142e50!important;border:1px solid #d5e3f0}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 :is(.border-slate-800,.border-slate-700,[class~="border-slate-700/60"],[class~="border-slate-800/60"]){border-color:#d8e4f0!important}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 :is(.bg-slate-800,[class~="bg-slate-800/80"],[class~="bg-slate-950/40"]){background:#edf4fc!important}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 :is(.text-slate-300,.text-slate-400,.text-slate-200){color:#42617e!important}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 h3.text-white{color:#142e50!important}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 .text-blue-400{color:#0879e5!important}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 .text-emerald-400{color:#087e3b!important}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 button:not(.bg-blue-600):hover{background:#e5f0fd!important;color:#164f84!important}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 button.bg-blue-600{background:#0879e5!important;color:white!important}
+.zf-daylight-shell .fixed.inset-y-0.bg-slate-900 button.bg-blue-600 svg{color:white!important}
