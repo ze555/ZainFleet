@@ -1,3 +1,4 @@
+import { attachOilOperations, startOilMonitor } from './src/oilOperations.js';
 import net from 'node:net';
 import { initPostgres, persistAvlBatch, pool as postgresPool } from './src/db/postgres.js';
 import crypto from 'node:crypto';
@@ -1090,17 +1091,34 @@ app.get('/api/oil-safety',async(req:Request,res:Response)=>{
 });
 app.put('/api/oil-safety',async(req:Request,res:Response)=>{
  const actor=managerScope(req);if(!actor?.companyId){res.sendStatus(403);return;}
- const {speedLimit,zone,journey}=req.body??{};
- const validZone=zone===null||(zone&&Number.isFinite(zone.lat)&&Math.abs(zone.lat)<=90&&Number.isFinite(zone.lng)&&Math.abs(zone.lng)<=180&&Number.isFinite(zone.radius)&&zone.radius>=100&&zone.radius<=100000);
+ const {speedLimit,zone,journey,zoneScope,section}=req.body??{};
+ const geoOnly=section==='geofence', safetyOnly=section==='operations';
+ if(section!==undefined&&!geoOnly&&!safetyOnly){res.sendStatus(400);return;}
+ const validRect=zone?.kind==='rectangle'&&[zone.south,zone.north,zone.west,zone.east].every(Number.isFinite)&&zone.south>=-85&&zone.north<=85&&zone.west>=-180&&zone.east<=180&&zone.north-zone.south>=0.00001&&zone.east-zone.west>=0.00001&&zone.east-zone.west<=180;
+ const validCircle=zone&&(zone.kind===undefined||zone.kind==='circle')&&Number.isFinite(zone.lat)&&Math.abs(zone.lat)<=90&&Number.isFinite(zone.lng)&&Math.abs(zone.lng)<=180&&Number.isFinite(zone.radius)&&zone.radius>=100&&zone.radius<=100000;
+ const validZone=zone===null||validRect||validCircle;
  const validJourney=journey===null||(journey&&typeof journey.imei==='string'&&fleetAccess(req,journey.imei)&&typeof journey.destination==='string'&&journey.destination.trim().length>0&&journey.destination.length<=200&&typeof journey.eta==='string'&&Number.isFinite(Date.parse(journey.eta)));
- if(!Number.isFinite(speedLimit)||speedLimit<5||speedLimit>160||!validZone||!validJourney){res.sendStatus(400);return;}
- const settings={speedLimit,zone:zone?{lat:zone.lat,lng:zone.lng,radius:zone.radius}:null,journey:journey?{imei:journey.imei,destination:journey.destination,eta:journey.eta}:null};
- try{await ensureOilSafetyTables();await postgresPool!.query(`WITH saved AS (INSERT INTO fleet_oil_safety(company_id,settings) VALUES($1,$2::jsonb) ON CONFLICT(company_id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now() RETURNING company_id,settings) INSERT INTO fleet_oil_safety_audit(company_id,actor,settings) SELECT company_id,$3,settings FROM saved`,[actor.companyId,JSON.stringify(settings),actor.user]);res.json({success:true});}catch{res.sendStatus(503);}
+ if(!geoOnly&&(!Number.isFinite(speedLimit)||speedLimit<5||speedLimit>160||!validJourney)){res.sendStatus(400);return;}
+ if(!safetyOnly&&!validZone){res.sendStatus(400);return;}
+ const patch:Record<string,unknown>={};
+ if(!geoOnly){patch.speedLimit=speedLimit;patch.journey=journey?{imei:journey.imei,destination:journey.destination,eta:journey.eta}:null;}
+ if(!safetyOnly){
+ patch.zone=zone===null?null:validRect?{kind:'rectangle',south:zone.south,north:zone.north,west:zone.west,east:zone.east}:{kind:'circle',lat:zone.lat,lng:zone.lng,radius:zone.radius};
+ if(zoneScope!==undefined||geoOnly){
+ const scope=zoneScope;
+ if(scope?.mode==='all')patch.zoneScope={mode:'all'};
+ else if(scope?.mode==='driver'&&typeof scope.username==='string'&&fleetUsers.some(u=>u.username===scope.username&&u.companyId===actor.companyId&&u.enabled&&u.devices.some(id=>fleetAccess(req,id))))patch.zoneScope={mode:'driver',username:scope.username};
+ else if(scope?.mode==='group'&&Array.isArray(scope.imeis)&&scope.imeis.length>0&&scope.imeis.length<=5000&&scope.imeis.every((id:unknown)=>typeof id==='string'&&fleetAccess(req,id)))patch.zoneScope={mode:'group',imeis:[...new Set(scope.imeis)]};
+ else{res.sendStatus(400);return;}
+ }
+ }
+ try{await ensureOilSafetyTables();await postgresPool!.query(`WITH saved AS (INSERT INTO fleet_oil_safety(company_id,settings) VALUES($1,'{"speedLimit":80,"zone":null,"journey":null,"zoneScope":{"mode":"all"}}'::jsonb || $2::jsonb) ON CONFLICT(company_id) DO UPDATE SET settings=fleet_oil_safety.settings || $2::jsonb,updated_at=now() RETURNING company_id,settings) INSERT INTO fleet_oil_safety_audit(company_id,actor,settings) SELECT company_id,$3,settings FROM saved`,[actor.companyId,JSON.stringify(patch),actor.user]);res.json({success:true});}catch{res.sendStatus(503);}
 });
 app.get('/api/oil-safety/audit',async(req:Request,res:Response)=>{
  const actor=managerScope(req);if(!actor?.companyId){res.sendStatus(403);return;}
  try{await ensureOilSafetyTables();const result=await postgresPool!.query('SELECT actor,settings,created_at FROM fleet_oil_safety_audit WHERE company_id=$1 ORDER BY id DESC LIMIT 100',[actor.companyId]);res.setHeader('Cache-Control','no-store');res.json(result.rows);}catch{res.sendStatus(503);}
 });
+attachOilOperations(app,{manager:managerScope,access:fleetAccess,devices:visibleDevices});
 // Every vehicle endpoint is tenant-scoped, including diagnostics and destructive actions.
 app.use('/api',(req:Request,res:Response,next)=>{
  const who=sessionIdentity(req);if(!who){res.sendStatus(401);return;}
@@ -1437,6 +1455,7 @@ async function startServer() {
 
   const serverInstance = app.listen(HTTP_PORT, '0.0.0.0', () => {
     console.log(`ZainFleet HTTP server running on http://0.0.0.0:${HTTP_PORT}`);
+    startOilMonitor();
   });
 
   serverInstance.on('error', (err: any) => {
