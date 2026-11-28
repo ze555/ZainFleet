@@ -1318,3 +1318,10 @@
 @media(min-width:768px) and (max-width:950px){.zf-light-shell .zf-pixel-topbar{display:flex!important;height:auto;min-height:62px;flex-direction:column;padding:8px}.zf-light-shell .zf-pixel-topbar:after{display:none}.zf-light-shell .zf-pixel-topbar nav{display:flex;overflow:auto;width:100%;min-height:54px;gap:5px}.zf-light-shell .zf-pixel-topbar nav button{min-width:68px;color:#25476e!important}.zf-light-shell .zf-pixel-topbar nav button b{color:#205389}.zf-light-shell .zf-pixel-topbar nav button.active{background:#0879df!important;color:white!important}.zf-light-shell .zf-pixel-topbar nav button.active b{color:white}}
 @media(max-width:950px){.zf-light-shell .zf-light-overview .zf-light-mapgrid{grid-template-columns:1fr}.zf-light-shell .zf-light-overview .zf-light-map-card .leaflet-container{height:clamp(350px,55vh,520px)!important}.zf-light-shell .zf-light-list-scroll{max-height:220px}.zf-light-shell .zf-light-detail{display:flex}}
 @media(max-width:600px){.zf-premium-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.zf-premium-kpi{min-height:70px;padding:8px}.zf-premium-kpi-icon{width:35px;height:35px;flex-basis:35px}.zf-premium-kpi-icon svg{width:20px;height:20px}.zf-premium-kpi small{font-size:11px}.zf-premium-kpi strong{font-size:23px}.zf-premium-map-header p{display:none}.zf-premium-toolbar{gap:7px}.zf-premium-actions button{font-size:11px;padding:6px 8px}}
+
+/* Artwork uses only generated model illustrations from the design reference. */
+.zf-light-shell .zf-reference-vehicle-art{width:100%;height:auto;display:block;object-fit:contain;mix-blend-mode:multiply}
+.zf-light-shell .zf-light-thumb .zf-reference-vehicle-art{max-height:35px}
+.zf-light-shell .zf-light-bigcar .zf-reference-vehicle-art{max-height:128px}
+.zf-light-shell .zf-light-bigcar{min-height:110px;display:grid;align-items:center}
+.zf-light-shell .zf-light-detail .zf-light-bigcar svg{max-height:110px}
