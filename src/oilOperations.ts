@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {pool} from './db/postgres.js';
 type Actor={user:string;companyId:string|null};
 type Deps={manager:(req:Request)=>Actor|null;access:(req:Request,imei:string)=>boolean;devices:(req:Request)=>{imei:string}[]};
-const kinds=['fences','journeys','incidents','costs'] as const;
+const kinds=['fences','journeys','incidents','costs','sos-config'] as const;
 const str=(v:unknown,n=200)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;
 const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const num=(v:any,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS fleet_oil_records_audit(id bigserial PRIMARY KEY,comp
 CREATE TABLE IF NOT EXISTS fleet_geofence_state(fence_id uuid NOT NULL,imei text NOT NULL,last_gps timestamptz NOT NULL,inside boolean NOT NULL,speeding boolean NOT NULL,checked_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(fence_id,imei));
 CREATE TABLE IF NOT EXISTS fleet_geofence_events(id bigserial PRIMARY KEY,company_id text NOT NULL,fence_id uuid NOT NULL,fence_name text NOT NULL,imei text NOT NULL,event_type text NOT NULL,gps_time timestamptz NOT NULL,observed_at timestamptz NOT NULL DEFAULT now(),speed_kmh integer NOT NULL,UNIQUE(fence_id,imei,event_type,gps_time));
 CREATE INDEX IF NOT EXISTS fleet_geofence_events_company_time ON fleet_geofence_events(company_id,gps_time DESC);
+CREATE TABLE IF NOT EXISTS fleet_oil_signal_events(id bigserial PRIMARY KEY,company_id text NOT NULL,record_id uuid NOT NULL,imei text NOT NULL,event_type text NOT NULL,gps_time timestamptz NOT NULL,detail jsonb NOT NULL,observed_at timestamptz NOT NULL DEFAULT now(),UNIQUE(record_id,event_type,gps_time));
+CREATE INDEX IF NOT EXISTS fleet_oil_signal_events_company_time ON fleet_oil_signal_events(company_id,gps_time DESC);
+CREATE TABLE IF NOT EXISTS fleet_oil_signal_state(record_id uuid PRIMARY KEY,last_gps timestamptz NOT NULL DEFAULT '1970-01-01',flag boolean NOT NULL DEFAULT false,checked_at timestamptz NOT NULL DEFAULT now());
 `).catch(e=>{ready=null;throw e})}
 // Isolated periodic reader of persisted telemetry; never runs in the TCP/ACK path.
 let monitoring=false;
@@ -62,9 +65,61 @@ async function monitorGeofences(){
  }catch(e){if(client)await client.query('ROLLBACK').catch(()=>{});console.warn('[Oil monitor] cycle skipped:',e instanceof Error?e.message:'unknown error');}
  finally{client?.release();running=false}
 }
+function routeDistanceMeters(lat:number,lng:number,route:number[][]){
+ const scale=111195,cos=Math.cos(lat*Math.PI/180);
+ let best=Infinity;
+ for(let i=1;i<route.length;i++){
+ const a=route[i-1],b=route[i],ax=(a[1]-lng)*cos*scale,ay=(a[0]-lat)*scale,bx=(b[1]-lng)*cos*scale,by=(b[0]-lat)*scale;
+ const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));
+ best=Math.min(best,Math.hypot(ax+t*dx,ay+t*dy));
+ }
+ return best;
+}
+let signalRunning=false;
+async function monitorOilSignals(){
+ if(signalRunning||!pool)return;signalRunning=true;let c:import('pg').PoolClient|undefined;
+ try{
+ await init();c=await pool.connect();await c.query('BEGIN');await c.query("SET LOCAL statement_timeout='5s'");
+ if(!(await c.query('SELECT pg_try_advisory_xact_lock(71833013) AS locked')).rows[0]?.locked){await c.query('ROLLBACK');return;}
+ const q=await c.query(`SELECT f.id,f.company_id,f.kind,f.data,f.created_at,f.updated_at,s.last_gps,s.flag
+ FROM fleet_oil_records f JOIN fleet_identity_state i ON i.id=1
+ LEFT JOIN fleet_oil_signal_state s ON s.record_id=f.id
+ WHERE f.kind IN ('journeys','sos-config') AND f.data->>'status'='active'
+ AND f.company_id<>'zf-demo-company-v1' AND i.assignments->>(f.data->>'imei')=f.company_id
+ ORDER BY s.checked_at NULLS FIRST,f.id LIMIT 40`);
+ for(const row of q.rows){
+ const d=row.data,imei=d.imei,last=row.last_gps?new Date(row.last_gps).getTime():0;
+ const base=row.kind==='journeys'?(d.lastActionAt||row.updated_at):row.created_at;
+ const p=await c.query(`SELECT gps_time,latitude,longitude,speed_kmh,satellites,record FROM tracker_telemetry WHERE imei=$1 AND gps_time>= $2::timestamptz AND gps_time> $3::timestamptz AND gps_time<=now() AND gps_time>=now()-interval '15 minutes' ORDER BY gps_time ASC,id ASC LIMIT 100`,[imei,base,new Date(last||0)]);
+ let flag=!!row.flag,latest=last;
+ for(const v of p.rows){
+ const time=new Date(v.gps_time),ms=time.getTime();if(ms<=latest)continue;latest=ms;
+ let event:string|null=null,detail:any={};
+ if(row.kind==='journeys'&&Array.isArray(d.route)&&d.route.length>=2&&v.satellites>0&&Number.isFinite(v.latitude)&&Number.isFinite(v.longitude)&&(v.latitude!==0||v.longitude!==0)){
+ const meters=routeDistanceMeters(v.latitude,v.longitude,d.route),outside=meters>d.corridorMeters;
+ if(outside&&!flag){event='route_deviation';detail={distanceMeters:Math.round(meters),corridorMeters:d.corridorMeters}}flag=outside;
+ }else if(row.kind==='sos-config'){
+ // Only an explicitly configured event ID and matching IO value can trigger a report.
+ const io=Array.isArray(v.record?.ioElements)?v.record.ioElements.find((x:any)=>x.id===d.ioId):null;
+ if(v.record?.eventIoId===d.ioId&&io&&String(io.value)===d.activeValue){event='sos_input';detail={ioId:d.ioId,activeValue:d.activeValue,source:'configured_input'}}
+ }
+ if(event){
+ const inserted=await c.query(`INSERT INTO fleet_oil_signal_events(company_id,record_id,imei,event_type,gps_time,detail) VALUES($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT DO NOTHING RETURNING id`,[row.company_id,row.id,imei,event,time,JSON.stringify(detail)]);
+ if(event==='sos_input'&&inserted.rowCount){
+ const incident={imei,description:'إشارة استغاثة من المدخل المهيأ — تحقق ميدانياً',priority:'urgent',status:'open',source:'configured_input',gpsTime:time.toISOString(),signalId:String(inserted.rows[0].id)};
+ await c.query(`WITH s AS (INSERT INTO fleet_oil_records(id,company_id,kind,data) VALUES($1,$2,'incidents',$3::jsonb) RETURNING *) INSERT INTO fleet_oil_records_audit(company_id,record_id,actor,action,data) SELECT company_id,id,'oil-monitor','sos_input',data FROM s`,[randomUUID(),row.company_id,JSON.stringify(incident)]);
+ }
+ }
+ }
+ await c.query(`INSERT INTO fleet_oil_signal_state(record_id,last_gps,flag) VALUES($1,$2,$3) ON CONFLICT(record_id) DO UPDATE SET last_gps=EXCLUDED.last_gps,flag=EXCLUDED.flag,checked_at=now()`,[row.id,new Date(latest||0),flag]);
+ }
+ await c.query('COMMIT');
+ }catch(e){if(c)await c.query('ROLLBACK').catch(()=>{});console.warn('[Oil signals] cycle skipped:',e instanceof Error?e.message:'unknown');}finally{c?.release();signalRunning=false;}
+}
 export function startOilMonitor(){
  if(monitoring||!pool)return;monitoring=true;
  setInterval(()=>{void monitorGeofences()},30000).unref();
+ setInterval(()=>{void monitorOilSignals()},35000).unref();
 }
 export function attachOilOperations(app:Express,deps:Deps){
  const guard=(req:Request,res:Response)=>{const a=deps.manager(req);if(!a?.companyId){res.sendStatus(403);return null;}return a as {user:string;companyId:string};};
@@ -73,6 +128,9 @@ export function attachOilOperations(app:Express,deps:Deps){
  app.get('/api/oil-operations/geofence-events',async(req,res)=>{
  const a=guard(req,res);if(!a)return;
  try{await init();const q=await pool!.query('SELECT id::text,fence_name,imei,event_type,gps_time,observed_at,speed_kmh FROM fleet_geofence_events WHERE company_id=$1 ORDER BY gps_time DESC,id DESC LIMIT 500',[a.companyId]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
+ });
+ app.get('/api/oil-operations/signal-events',async(req,res)=>{
+ const a=guard(req,res);if(!a)return;try{await init();const q=await pool!.query('SELECT id::text,imei,event_type,gps_time,observed_at,detail FROM fleet_oil_signal_events WHERE company_id=$1 ORDER BY gps_time DESC LIMIT 500',[a.companyId]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
  });
  app.get('/api/oil-operations/:kind',async(req,res)=>{
  const a=guard(req,res);if(!a)return;const k=String(req.params.kind);if(!kindOk(k)){res.sendStatus(404);return;}
@@ -88,7 +146,11 @@ export function attachOilOperations(app:Express,deps:Deps){
  data={name:v.name.trim(),zone:rect?{kind:'rectangle',south:z.south,north:z.north,west:z.west,east:z.east}:{kind:'circle',lat:z.lat,lng:z.lng,radius:z.radius},all:v.all,imeis:[...new Set(v.imeis)],speedLimit:v.speedLimit,status:'active'};
  }else if(k==='journeys'){
  if(!validImei(req,v.imei)||!str(v.origin)||!str(v.destination)||!str(v.driver)||!date(v.departure)||!date(v.eta)||Date.parse(v.eta)<=Date.parse(v.departure)||typeof v.inspected!=='boolean'||!str(v.risk,1000)){res.sendStatus(400);return;}
- data={imei:v.imei,origin:v.origin,destination:v.destination,driver:v.driver,departure:v.departure,eta:v.eta,inspected:v.inspected,risk:v.risk,status:'requested'};
+ const route=v.route??[];if(!Array.isArray(route)||route.length>200||route.some((p:any)=>!Array.isArray(p)||p.length!==2||!num(p[0],-85,85)||!num(p[1],-180,180))||(route.length!==0&&route.length<2)||(route.length>0&&!num(v.corridorMeters,100,10000))){res.sendStatus(400);return;}
+ data={imei:v.imei,origin:v.origin,destination:v.destination,driver:v.driver,departure:v.departure,eta:v.eta,inspected:v.inspected,risk:v.risk,route,corridorMeters:route.length?v.corridorMeters:null,status:'requested'};
+ }else if(k==='sos-config'){
+ if(!validImei(req,v.imei)||!Number.isInteger(v.ioId)||!num(v.ioId,1,65535)||!str(v.activeValue,40)||v.confirmed!==true){res.sendStatus(400);return;}
+ data={imei:v.imei,ioId:v.ioId,activeValue:v.activeValue,status:'active'};
  }else if(k==='incidents'){
  if(!validImei(req,v.imei)||!str(v.description,1000)||!['urgent','normal'].includes(v.priority)){res.sendStatus(400);return;}
  data={imei:v.imei,description:v.description,priority:v.priority,status:'open',source:'manual'};
@@ -101,7 +163,7 @@ export function attachOilOperations(app:Express,deps:Deps){
  app.patch('/api/oil-operations/:kind/:id',async(req,res)=>{
  const a=guard(req,res);if(!a)return;const k=String(req.params.kind),id=String(req.params.id),status=req.body?.status;
  if(!kindOk(k)||!/^[0-9a-f-]{36}$/i.test(id)||typeof status!=='string'){res.sendStatus(400);return;}
- const transitions:Record<string,Record<string,string[]>>={fences:{active:['archived']},journeys:{requested:['approved','cancelled'],approved:['active','cancelled'],active:['completed','cancelled']},incidents:{open:['acknowledged'],acknowledged:['closed']}};
+ const transitions:Record<string,Record<string,string[]>>={fences:{active:['archived']},'sos-config':{active:['archived']},journeys:{requested:['approved','cancelled'],approved:['active','cancelled'],active:['completed','cancelled']},incidents:{open:['acknowledged'],acknowledged:['closed']}};
  const allowed=Object.entries(transitions[k]||{}).filter(([,next])=>next.includes(status)).map(([prev])=>prev);
  if(!allowed.length){res.sendStatus(400);return;}
  try{await init();const q=await pool!.query(`WITH s AS (UPDATE fleet_oil_records SET data=data||jsonb_build_object('status',$4::text,'lastActionAt',now(),'lastActor',$6::text),updated_at=now() WHERE company_id=$1 AND kind=$2 AND id=$3::uuid AND data->>'status'=ANY($5::text[]) AND ($4::text<>'approved' OR data->>'inspected'='true') RETURNING *) INSERT INTO fleet_oil_records_audit(company_id,record_id,actor,action,data) SELECT company_id,id,$6,$4,data FROM s RETURNING record_id`,[a.companyId,k,id,status,allowed,a.user]);if(!q.rowCount){res.sendStatus(409);return;}res.json({success:true})}catch{res.sendStatus(503)}
