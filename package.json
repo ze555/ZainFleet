@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "tsx server.ts",
-    "test": "tsx test-protocol.ts",
+    "test": "tsx test-protocol.ts && tsx src/protocol/parser.test.ts && tsx src/safety/engine.test.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -34,5 +34,8 @@
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
     "@types/pg": "^8.11.10"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -34,7 +34,9 @@ export class AvlDataReader {
 
   readUInt32(): number {
     const bytes = this.read(4);
-    return ((bytes[0] << 24) >>> 0) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
+    // Multiply instead of shifting the top byte: JavaScript bitwise OR yields a signed
+    // 32-bit result, which turned values >= 0x80000000 (e.g. CAN "not available") negative.
+    return bytes[0] * 0x1000000 + ((bytes[1] << 16) | (bytes[2] << 8) | bytes[3]);
   }
 
   readInt32(): number {
@@ -266,10 +268,7 @@ export function decodeTeltonikaFrame(frameBytes: Uint8Array): DecodedFrameResult
 
   // Data length: 4 bytes big endian
   const dataLength =
-    ((frameBytes[4] << 24) >>> 0) |
-    (frameBytes[5] << 16) |
-    (frameBytes[6] << 8) |
-    frameBytes[7];
+    frameBytes[4] * 0x1000000 + ((frameBytes[5] << 16) | (frameBytes[6] << 8) | frameBytes[7]);
 
   const expectedTotalLength = 8 + dataLength + 4;
   if (frameBytes.length < expectedTotalLength) {
@@ -283,10 +282,7 @@ export function decodeTeltonikaFrame(frameBytes: Uint8Array): DecodedFrameResult
 
   const crcOffset = 8 + dataLength;
   const transmittedCrc =
-    ((frameBytes[crcOffset] << 24) >>> 0) |
-    (frameBytes[crcOffset + 1] << 16) |
-    (frameBytes[crcOffset + 2] << 8) |
-    frameBytes[crcOffset + 3];
+    frameBytes[crcOffset] * 0x1000000 + ((frameBytes[crcOffset + 1] << 16) | (frameBytes[crcOffset + 2] << 8) | frameBytes[crcOffset + 3]);
 
   const crcValid = transmittedCrc === actualCrc;
   if (!crcValid) {

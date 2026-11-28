@@ -61,8 +61,9 @@ export function buildCodec8TestPacket(options?: {
   data.push(sats);
   data.push(...createInt16Bytes(spd));
 
-  // IO: eventId, total=1, group1(1, id=1, val), group2=0, group4=0, group8=0, varGroup=0
-  data.push(eventId, 1, 1, 0x01, val & 0xff, 0, 0, 0, 0);
+  // IO: eventId, total=1, group1(1, id=1, val), group2=0, group4=0, group8=0.
+  // Codec 8 has no variable-length group (that exists only in Codec 8 Extended).
+  data.push(eventId, 1, 1, 0x01, val & 0xff, 0, 0, 0);
   data.push(1); // Second record count
 
   const dataField = new Uint8Array(data);

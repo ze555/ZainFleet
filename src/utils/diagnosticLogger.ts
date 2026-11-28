@@ -518,6 +518,11 @@ export class DiagnosticFileManager {
     };
   }
 
+  /** Entries for one tracker only, so per-vehicle downloads never expose other tenants. */
+  public getEntriesForImei(imei: string): PacketDiagnosticEntry[] {
+    return this.entries.filter(e => e.connection?.imei === imei);
+  }
+
   public getJsonPath(): string {
     return this.jsonFilePath;
   }

@@ -15,6 +15,8 @@ import { hexStringToBytes } from './src/protocol/fixtures.js';
 import { DeviceInfo, TelemetrySnapshot, AvlRecord } from './src/types/fleet.js';
 import { segmentRecordsIntoTrips } from './src/utils/canBusDecoder.js';
 import { diagnosticLogger } from './src/utils/diagnosticLogger.js';
+import { SafetyService } from './src/safety/service.js';
+import { registerSafetyRoutes } from './src/safety/routes.js';
 
 // --- Persistent File Storage for Real Vehicle Telemetry ---
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -45,10 +47,19 @@ class PersistentDeviceRepository {
     }
   }
 
+  private saveTimer: NodeJS.Timeout | null = null;
+  // Local JSON is only a cache (PostgreSQL is the durable store), so writes are batched
+  // instead of blocking the event loop on every packet.
   private save() {
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => this.flush(), 2000);
+  }
+
+  flush() {
+    if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
     try {
       const list = Array.from(this.devices.values());
-      fs.writeFileSync(this.filePath, JSON.stringify(list, null, 2), 'utf-8');
+      fs.writeFileSync(this.filePath, JSON.stringify(list), 'utf-8');
     } catch (e) {
       console.warn('[Storage] Notice saving devices:', e);
     }
@@ -135,13 +146,24 @@ class PersistentTelemetryRepository {
     }
   }
 
+  private pendingHistory = new Set<string>();
+  private historyTimer: NodeJS.Timeout | null = null;
   private saveHistory(imei: string) {
-    try {
-      const points = this.history.get(imei) || [];
-      fs.writeFileSync(this.getHistoryPath(imei), JSON.stringify(points), 'utf-8');
-    } catch (e) {
-      console.warn(`[Storage] Notice saving telemetry for ${imei}:`, e);
+    this.pendingHistory.add(imei);
+    if (!this.historyTimer) this.historyTimer = setTimeout(() => this.flush(), 5000);
+  }
+
+  flush() {
+    if (this.historyTimer) { clearTimeout(this.historyTimer); this.historyTimer = null; }
+    for (const imei of this.pendingHistory) {
+      try {
+        const points = this.history.get(imei) || [];
+        fs.writeFileSync(this.getHistoryPath(imei), JSON.stringify(points), 'utf-8');
+      } catch (e) {
+        console.warn(`[Storage] Notice saving telemetry for ${imei}:`, e);
+      }
     }
+    this.pendingHistory.clear();
   }
 
   store(imei: string, record: AvlRecord, receivedAt: string): void {
@@ -178,6 +200,7 @@ class PersistentTelemetryRepository {
   clearHistory(imei: string): void {
     this.history.delete(imei);
     this.latest.delete(imei);
+    this.pendingHistory.delete(imei);
     try {
       const p = this.getHistoryPath(imei);
       if (fs.existsSync(p)) fs.unlinkSync(p);
@@ -187,6 +210,8 @@ class PersistentTelemetryRepository {
 
 const deviceRepo = new PersistentDeviceRepository();
 const telemetryRepo = new PersistentTelemetryRepository();
+// HSE rules engine; created once PostgreSQL is ready (see initSafety).
+let safety: SafetyService | null = null;
 
 // PostgreSQL is the durable primary ingest store when DATABASE_URL is set.
 // Startup fails on schema/connectivity errors rather than silently losing records.
@@ -280,7 +305,7 @@ async function normalizeDemoFaultLabels(){
  const r=await postgresPool.query("UPDATE fleet_diagnostic_events SET description=regexp_replace(description, '^محاكاة تجريبية - ', '') WHERE imei=ANY($1::text[]) AND evidence->>'demo'='true' AND description LIKE 'محاكاة تجريبية - %'",[ids]);
  console.log('[Demo] Normalized diagnostic labels: '+r.rowCount);
 }
-const postgresReady=initPostgres().then(loadIdentityState).then(()=>seedDemoFleet().catch(e=>console.error('[Demo] Seed failed',e))).then(()=>updateDemoProfileNames().catch(e=>console.error('[Demo] Profile update failed',e))).then(()=>enrichDemoFaults().catch(e=>console.error('[Demo] Fault seed failed',e))).then(()=>normalizeDemoFaultLabels().catch(e=>console.error('[Demo] Label update failed',e))).then(restoreRegisteredDevices).catch(err => { console.error('[Postgres] Startup failed:', err); process.exit(1); throw err; });
+const postgresReady=initPostgres().then(loadIdentityState).then(()=>seedDemoFleet().catch(e=>console.error('[Demo] Seed failed',e))).then(()=>updateDemoProfileNames().catch(e=>console.error('[Demo] Profile update failed',e))).then(()=>enrichDemoFaults().catch(e=>console.error('[Demo] Fault seed failed',e))).then(()=>normalizeDemoFaultLabels().catch(e=>console.error('[Demo] Label update failed',e))).then(restoreRegisteredDevices).then(loadVehicleProfiles).then(initSafety).catch(err => { console.error('[Postgres] Startup failed:', err); process.exit(1); throw err; });
 
 // --- Teltonika TCP Server (raw TCP socket) ---
 // Separate internal listeners: FMB140 TCP on 5000, web/API on 8080.
@@ -309,6 +334,15 @@ function recordTcpFailure(code: TcpFailureCode, message: string) {
 }
 
 const activeDeviceSockets = new Map<string, Set<net.Socket>>();
+// Tracker allow-list. "registered" (default) accepts only IMEIs already known to the server
+// (registered by the administrator or seen before), so strangers cannot inject fake vehicles.
+const TRACKER_REGISTRATION = process.env.TRACKER_REGISTRATION === 'open' ? 'open' : 'registered';
+const TRACKER_ALLOWED_IMEIS = new Set((process.env.TRACKER_ALLOWED_IMEIS || '').split(/[,\s]+/).filter(x => /^[0-9]{15}$/.test(x)));
+const rejectedTrackers = new Map<string, { attempts: number; lastAt: string; remote: string }>();
+function trackerAllowed(imei: string): boolean {
+  return TRACKER_REGISTRATION === 'open' || TRACKER_ALLOWED_IMEIS.has(imei) || !!deviceRepo.get(imei);
+}
+const TCP_MAX_SESSIONS = Math.max(1, parseInt(process.env.TCP_MAX_SESSIONS || '1000', 10) || 1000);
 const tcpServer = net.createServer((socket) => {
   tcpConnectionsSinceStart += 1;
   lastTcpConnectionAt = new Date().toISOString();
@@ -341,7 +375,7 @@ const tcpServer = net.createServer((socket) => {
       console.log(`[TCP] FMB140 keepalive from ${imei}`);
       return;
     }
-    buffer = Buffer.concat([buffer, chunk]);
+    buffer = Buffer.concat([buffer, chunk as Buffer]);
 
     try {
       if (!handshakeDone) {
@@ -365,6 +399,15 @@ const tcpServer = net.createServer((socket) => {
           return;
         }
 
+        if (!trackerAllowed(parsed)) {
+          recordTcpFailure('HANDSHAKE_INVALID', `IMEI ${parsed} is not registered`);
+          const r = rejectedTrackers.get(parsed);
+          rejectedTrackers.set(parsed, { attempts: (r?.attempts || 0) + 1, lastAt: new Date().toISOString(), remote });
+          if (rejectedTrackers.size > 500) rejectedTrackers.delete(rejectedTrackers.keys().next().value as string);
+          socket.write(Buffer.from(createImeiResponse(false)));
+          socket.destroy();
+          return;
+        }
         imei = parsed;
         handshakeDone = true;
         buffer = buffer.subarray(17);
@@ -443,6 +486,8 @@ const tcpServer = net.createServer((socket) => {
             }
             deviceRepo.incrementRecords(packetImei, records.length);
             deviceRepo.upsert(packetImei, seenIso, true, latestGpsTime || undefined, true);
+            // Safety rules run after the durable insert and never delay or block the ACK.
+            if (safety) void safety.processBatch(packetImei, records);
           }
           const ack = Buffer.from(createAvlAcknowledgement(records.length));
           if (!socket.destroyed) {
@@ -493,25 +538,40 @@ tcpServer.on('error', (err: Error) => {
   // End process so Railway restarts the service and surfaces the failure.
   setImmediate(() => process.exit(1));
 });
-tcpServer.listen(TCP_PORT, '0.0.0.0', () => {
+tcpServer.maxConnections = TCP_MAX_SESSIONS;
+// Start accepting trackers only after the database and the device registry are loaded,
+// so registered devices are never rejected during startup.
+void postgresReady.then(() => tcpServer.listen(TCP_PORT, '0.0.0.0', () => {
   tcpListenerReady = true;
-  console.log(`Teltonika TCP listener started on 0.0.0.0:${TCP_PORT}`);
-});
+  console.log(`Teltonika TCP listener started on 0.0.0.0:${TCP_PORT} (registration=${TRACKER_REGISTRATION}, maxSessions=${TCP_MAX_SESSIONS})`);
+}));
 
 // --- HTTP Management & API Server ---
 const app = express();
-app.use(cors());
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
-  if (req.method === 'OPTIONS') {
-    res.sendStatus(200);
-    return;
-  }
+// Railway (and most PaaS) terminate HTTPS in a proxy; trust it so req.ip is the real client.
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 1));
+// The dashboard is served from the same origin. Cross-origin access is opt-in per origin.
+const CORS_ORIGINS = (process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+if (CORS_ORIGINS.length) app.use(cors({ origin: CORS_ORIGINS, credentials: true }));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+// Audit trail: every state-changing API call is recorded (who, what, result). Bodies are never
+// stored, so passwords and tokens cannot leak into the log.
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' || req.path === '/auth/login') { next(); return; }
+  res.on('finish', () => {
+    const who = sessionIdentity(req);
+    void safety?.audit({ actor: who?.user || null, role: who?.role || null, companyId: who?.companyId || null, action: req.method + ' ' + req.baseUrl + req.path, target: null, status: res.statusCode, ip: req.ip || null });
+  });
+  next();
+});
 
 // Tenant-aware authorization. Tracker TCP ingestion stays independent of browser sessions.
 type FleetRole = 'admin' | 'company_admin' | 'employee' | 'user';
@@ -525,13 +585,16 @@ function loadJson<T>(filename:string, fallback:T):T {try{return JSON.parse(fs.re
 let fleetUsers=loadJson<FleetUser[]>(USERS_PATH,[]).filter(u=>u&&typeof u.username==='string');
 let fleetCompanies=loadJson<FleetCompany[]>(COMPANIES_PATH,[]).filter(c=>c&&typeof c.id==='string');
 let deviceCompanies=loadJson<Record<string,string>>(ASSIGNMENTS_PATH,{});
-function saveJson(filename:string,value:unknown) {
-  const temp=filename+'.tmp';
-  fs.writeFileSync(temp,JSON.stringify(value,null,2),{encoding:'utf8',mode:0o600});
-  fs.renameSync(temp,filename);
-}
 let adminFromDatabase:{username:string;salt:string;hash:string}|null=null;
-async function persistIdentityState(){
+let adminLoginDisabled=false;
+let identityWriteQueue:Promise<unknown>=Promise.resolve();
+// Writes are serialised so two concurrent admin actions cannot interleave and lose an update.
+function persistIdentityState():Promise<void>{
+ const run=identityWriteQueue.then(writeIdentityState,writeIdentityState);
+ identityWriteQueue=run.catch(()=>undefined);
+ return run;
+}
+async function writeIdentityState(){
  if(!postgresPool){throw new Error('DATABASE_URL required for user management');}
  await postgresPool.query(`INSERT INTO fleet_identity_state(id,users,companies,assignments,updated_at)
  VALUES(1,$1::jsonb,$2::jsonb,$3::jsonb,now())
@@ -548,12 +611,42 @@ async function loadIdentityState(){
   // One-time import of existing users, companies and assignments.
   await persistIdentityState();
  }
+ if(!AUTH_SECRET_FROM_ENV){
+  await postgresPool.query('CREATE TABLE IF NOT EXISTS fleet_server_secrets (name text PRIMARY KEY, value text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())');
+  await postgresPool.query('INSERT INTO fleet_server_secrets(name,value) VALUES($1,$2) ON CONFLICT (name) DO NOTHING',['auth_secret',crypto.randomBytes(32).toString('hex')]);
+  const stored=await postgresPool.query('SELECT value FROM fleet_server_secrets WHERE name=$1',['auth_secret']);
+  AUTH_SECRET=stored.rows[0].value;
+  console.warn('[Security] AUTH_SECRET not set: using the session secret stored in PostgreSQL.');
+ }
  const admins=await postgresPool.query('SELECT username,salt,password_hash FROM fleet_system_admin WHERE username=$1',['Admin']);
  if(admins.rows.length){
   adminFromDatabase={username:admins.rows[0].username,salt:admins.rows[0].salt,hash:admins.rows[0].password_hash};
+  // Older versions created the administrator with the password "123456". Rotate it when a
+  // strong ADMIN_PASSWORD is provided. In production without one, the server keeps running
+  // (trackers and company users are unaffected) but administrator login stays disabled.
+  const stillDefault=fleetPasswordHash('123456',adminFromDatabase.salt)===adminFromDatabase.hash;
+  if(stillDefault){
+   const replacement=process.env.ADMIN_PASSWORD||'';
+   if(replacement.length>=12&&replacement!=='123456'){
+    const salt=crypto.randomBytes(16).toString('hex'),hash=fleetPasswordHash(replacement,salt);
+    await postgresPool.query('UPDATE fleet_system_admin SET salt=$1,password_hash=$2,updated_at=now() WHERE username=$3',[salt,hash,adminFromDatabase.username]);
+    adminFromDatabase={...adminFromDatabase,salt,hash};
+    console.warn('[Security] Default administrator password replaced with ADMIN_PASSWORD.');
+   }else if(process.env.NODE_ENV==='production'){
+    adminLoginDisabled=true;
+    console.error('[Security] Administrator login DISABLED: it still uses the old default password. Set ADMIN_PASSWORD (12+ characters) in Railway Variables and redeploy to replace it.');
+   }else console.warn('[Security] Administrator still uses the default password; set ADMIN_PASSWORD to replace it.');
+  }
  }else{
   const salt=crypto.randomBytes(16).toString('hex');
-  const password=process.env.ADMIN_PASSWORD||'123456';
+  const password=process.env.ADMIN_PASSWORD||'';
+  // No built-in default password: the first deployment must provide a strong one.
+  if(password.length<12||/^(.)\1+$/.test(password)||['123456789012','password1234','admin1234567'].includes(password.toLowerCase())){
+   // Keep serving trackers and company users; the administrator is created on the next start.
+   console.error('[Security] No administrator yet: set ADMIN_PASSWORD (12+ characters) and redeploy to create it.');
+   console.log('[Postgres] Users, companies and assignments loaded from PostgreSQL');
+   return;
+  }
   const hash=fleetPasswordHash(password,salt);
   await postgresPool.query('INSERT INTO fleet_system_admin(username,salt,password_hash) VALUES($1,$2,$3) ON CONFLICT(username) DO NOTHING',['Admin',salt,hash]);
   const saved=await postgresPool.query('SELECT username,salt,password_hash FROM fleet_system_admin WHERE username=$1',['Admin']);
@@ -579,9 +672,9 @@ function sessionIdentity(req:Request):{user:string;role:FleetRole;companyId:stri
  try{
   const data=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
   if(typeof data.expires!=='number'||data.expires<Date.now())return null;
-  if(data.user===AUTH_USER&&data.role==='admin') { if(!adminFromDatabase || data.passwordVersion!==adminFromDatabase.hash) return null; return {user:AUTH_USER,role:'admin',companyId:null}; }
+  if(data.user===AUTH_USER&&data.role==='admin') { if(!adminFromDatabase || adminLoginDisabled || data.passwordVersion!==passwordFingerprint(adminFromDatabase.hash)) return null; return {user:AUTH_USER,role:'admin',companyId:null}; }
   const managed=fleetUsers.find(u=>u.username===data.user&&u.enabled);
-  if(!managed||data.role!==(managed.role||'user')||data.passwordVersion!==managed.hash)return null;
+  if(!managed||data.role!==(managed.role||'user')||data.passwordVersion!==passwordFingerprint(managed.hash))return null;
   if(managed.companyId && !fleetCompanies.some(c=>c.id===managed.companyId&&c.enabled))return null;
   return {user:managed.username,role:managed.role||'user',companyId:managed.companyId||null};
  }catch{return null;}
@@ -606,12 +699,25 @@ function managerScope(req:Request):{user:string;role:FleetRole;companyId:string|
 }
 // HTTP dashboard authentication only. The raw Teltonika TCP listener remains independent.
 const AUTH_USER = process.env.ADMIN_USERNAME || 'Admin';
-const AUTH_PASSWORD = process.env.ADMIN_PASSWORD || '123456'; // Demo only: override on Railway.
-const AUTH_SECRET = process.env.AUTH_SECRET || crypto.randomBytes(32).toString('hex');
+const ADMIN_DISPLAY_NAME = process.env.ADMIN_DISPLAY_NAME || 'مدير النظام';
+// Session signing secret: AUTH_SECRET when set; otherwise a secret generated once and stored in
+// PostgreSQL (loaded in loadIdentityState before the web server starts), so sessions survive restarts.
+const AUTH_SECRET_FROM_ENV = (process.env.AUTH_SECRET || '').length >= 32;
+let AUTH_SECRET = AUTH_SECRET_FROM_ENV ? process.env.AUTH_SECRET! : crypto.randomBytes(32).toString('hex');
 const AUTH_TTL_MS = 8 * 60 * 60 * 1000;
+// Login throttling keyed by client IP and by username, so one attacker cannot lock out everyone.
 const failedLogins = new Map<string, { count: number; until: number }>();
+const LOGIN_MAX_FAILURES = 5, LOGIN_LOCK_MS = 15 * 60 * 1000;
+function loginLocked(keys: string[], now: number) { return keys.some(k => { const s = failedLogins.get(k); return !!s && s.count >= LOGIN_MAX_FAILURES && now < s.until; }); }
+function recordLoginFailure(keys: string[], now: number) {
+  if (failedLogins.size > 10000) for (const [k, v] of failedLogins) if (now >= v.until) failedLogins.delete(k);
+  for (const k of keys) { const s = failedLogins.get(k); const fresh = !s || now >= s.until; failedLogins.set(k, { count: (fresh ? 0 : s!.count) + 1, until: now + LOGIN_LOCK_MS }); }
+}
+function passwordFingerprint(hash: string | undefined): string | undefined {
+  return hash ? crypto.createHmac('sha256', AUTH_SECRET).update('pwv:' + hash).digest('base64url').slice(0, 22) : undefined;
+}
 function makeToken(username = AUTH_USER, role: FleetRole = 'admin') {
-  const passwordVersion = role === 'admin' ? adminFromDatabase?.hash : fleetUsers.find(u=>u.username===username)?.hash;
+  const passwordVersion = passwordFingerprint(role === 'admin' ? adminFromDatabase?.hash : fleetUsers.find(u=>u.username===username)?.hash);
   const payload = Buffer.from(JSON.stringify({ user: username, role, passwordVersion, expires: Date.now() + AUTH_TTL_MS })).toString('base64url');
   const mac = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
   return payload + '.' + mac;
@@ -626,34 +732,37 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   const ip = req.ip || 'unknown';
   const now = Date.now();
-  const state = failedLogins.get(ip);
-  if (state && state.count >= 5 && now < state.until) {
+  const user = typeof req.body?.username === 'string' ? req.body.username.slice(0, 100) : '';
+  const pass = typeof req.body?.password === 'string' ? req.body.password.slice(0, 256) : '';
+  const throttleKeys = ['ip:' + ip, 'user:' + user.toLowerCase()];
+  if (loginLocked(throttleKeys, now)) {
     res.status(429).json({ error: 'محاولات كثيرة، حاول بعد 15 دقيقة' });
     return;
   }
-  const user = typeof req.body?.username === 'string' ? req.body.username : '';
-  const pass = typeof req.body?.password === 'string' ? req.body.password : '';
   const isAdmin = user === AUTH_USER;
+  if (isAdmin && adminLoginDisabled) {
+    res.status(403).json({ error: 'دخول المدير معطل لأن كلمة المرور الافتراضية القديمة ما زالت مفعلة. اضبط ADMIN_PASSWORD في Railway ثم أعد النشر.' });
+    return;
+  }
   const managed = fleetUsers.find(u => u.username === user && u.enabled);
-  const adminActual = crypto.createHash('sha256').update(pass).digest();
-  const adminExpected = crypto.createHash('sha256').update(AUTH_PASSWORD).digest();
-  const adminOk = isAdmin && (adminFromDatabase ? crypto.timingSafeEqual(Buffer.from(fleetPasswordHash(pass,adminFromDatabase.salt),'hex'),Buffer.from(adminFromDatabase.hash,'hex')) : crypto.timingSafeEqual(adminActual, adminExpected));
+  const adminOk = isAdmin && !!adminFromDatabase && crypto.timingSafeEqual(Buffer.from(fleetPasswordHash(pass,adminFromDatabase.salt),'hex'),Buffer.from(adminFromDatabase.hash,'hex'));
   const managedOk = !isAdmin && !!managed && /^[a-f0-9]{128}$/.test(managed.hash) &&
     crypto.timingSafeEqual(Buffer.from(fleetPasswordHash(pass, managed.salt), 'hex'), Buffer.from(managed.hash, 'hex'));
   if (!adminOk && !managedOk) {
-    const fresh = !state || now >= state.until;
-    failedLogins.set(ip, { count: (fresh ? 0 : state.count) + 1, until: now + 15 * 60 * 1000 });
+    recordLoginFailure(throttleKeys, now);
+    void safety?.audit({ actor: user || null, role: null, companyId: managed?.companyId || null, action: 'login_failed', ip, status: 401 });
     res.status(401).json({ error: 'اسم الدخول أو كلمة المرور غير صحيحة' });
     return;
   }
-  failedLogins.delete(ip);
+  for (const k of throttleKeys) failedLogins.delete(k);
+  void safety?.audit({ actor: user, role: adminOk ? 'admin' : (managed!.role || 'user'), companyId: adminOk ? null : (managed!.companyId || null), action: 'login', ip, status: 200 });
   res.setHeader('Set-Cookie', sessionCookie(makeToken(adminOk ? AUTH_USER : managed!.username, adminOk ? 'admin' : (managed!.role||'user')), AUTH_TTL_MS / 1000));
-  res.json({ authenticated:true, username:adminOk?AUTH_USER:managed!.username, displayName:adminOk?'محمد زين':managed!.displayName, role:adminOk?'admin':(managed!.role||'user'), companyId:adminOk?null:(managed!.companyId||null) });
+  res.json({ authenticated:true, username:adminOk?AUTH_USER:managed!.username, displayName:adminOk?ADMIN_DISPLAY_NAME:managed!.displayName, role:adminOk?'admin':(managed!.role||'user'), companyId:adminOk?null:(managed!.companyId||null) });
 });
 app.get('/api/auth/session', (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   const identity = sessionIdentity(req);
-  res.json({ authenticated: !!identity, username: identity?.user, role: identity?.role, displayName: identity?.role === 'admin' ? 'محمد زين' : fleetUsers.find(u => u.username === identity?.user)?.displayName, companyId: identity?.companyId || null });
+  res.json({ authenticated: !!identity, username: identity?.user, role: identity?.role, displayName: identity?.role === 'admin' ? ADMIN_DISPLAY_NAME : fleetUsers.find(u => u.username === identity?.user)?.displayName, companyId: identity?.companyId || null });
 });
 app.post('/api/auth/logout', (_req: Request, res: Response) => {
   res.setHeader('Set-Cookie', sessionCookie('', 0));
@@ -716,6 +825,24 @@ app.use('/api', (req: Request, res: Response, next) => {
 type VehicleProfile={name:string;model:string;driverName:string;plateNumber:string;phoneNumber:string};
 const VEHICLE_PROFILES_PATH=path.join(DATA_DIR,'fleet_vehicle_profiles.json');
 const vehicleProfiles=loadJson<Record<string,VehicleProfile>>(VEHICLE_PROFILES_PATH,{});
+// Vehicle profiles live in PostgreSQL so they survive redeploys; the JSON file is imported once.
+async function loadVehicleProfiles(){
+ if(!postgresPool)return;
+ await postgresPool.query('CREATE TABLE IF NOT EXISTS fleet_vehicle_profiles (imei varchar(15) PRIMARY KEY, profile jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())');
+ const {rows}=await postgresPool.query('SELECT imei,profile FROM fleet_vehicle_profiles');
+ if(!rows.length&&Object.keys(vehicleProfiles).length){
+  for(const [imei,profile] of Object.entries(vehicleProfiles))await postgresPool.query('INSERT INTO fleet_vehicle_profiles(imei,profile) VALUES($1,$2::jsonb) ON CONFLICT (imei) DO NOTHING',[imei,JSON.stringify(profile)]);
+  console.log('[Postgres] Imported vehicle profiles from local file:',Object.keys(vehicleProfiles).length);
+  return;
+ }
+ for(const k of Object.keys(vehicleProfiles))delete vehicleProfiles[k];
+ for(const r of rows)vehicleProfiles[r.imei]=r.profile as VehicleProfile;
+ for(const imei of Object.keys(vehicleProfiles))if(!deviceRepo.get(imei))deviceRepo.upsert(imei,new Date().toISOString(),false);
+}
+async function saveVehicleProfile(imei:string,profile:VehicleProfile){
+ if(!postgresPool)throw new Error('DATABASE_URL required');
+ await postgresPool.query('INSERT INTO fleet_vehicle_profiles(imei,profile,updated_at) VALUES($1,$2::jsonb,now()) ON CONFLICT (imei) DO UPDATE SET profile=EXCLUDED.profile,updated_at=now()',[imei,JSON.stringify(profile)]);
+}
 function profileScope(req:Request,imei:string):boolean {
  const actor=managerScope(req);
  if(!actor)return false;
@@ -754,7 +881,7 @@ app.put('/api/admin/vehicle-profiles/:imei',async (req:Request,res:Response)=>{
  const wasNew=!deviceRepo.get(imei);
  vehicleProfiles[imei]=profile;
  try{
-  saveJson(VEHICLE_PROFILES_PATH,vehicleProfiles);
+  await saveVehicleProfile(imei,profile);
   if(wasNew)deviceRepo.upsert(imei,new Date().toISOString(),false);
   res.json({success:true,imei,profile});
  }catch{
@@ -820,7 +947,7 @@ app.get('/api/admin/users',(req:Request,res:Response)=>{
  const users=fleetUsers.filter(u=>actor.role==='admin' ? (!u.companyId || u.role==='company_admin') : (u.companyId===actor.companyId&&u.role!=='company_admin'))
   .map(({username,displayName,devices,enabled,role,companyId,phone,email,vehicleType,plateNumber,chassisNumber,driverName,demo})=>({username,displayName,devices,enabled,role:role||'user',companyId:companyId||null,phone:phone||'',email:email||'',vehicleType:vehicleType||'',plateNumber:plateNumber||'',chassisNumber:chassisNumber||'',driverName:driverName||'',demo:!!demo}));
  res.setHeader('Cache-Control','no-store');
- res.json({admin:{username:AUTH_USER,displayName:'محمد زين'},users,devices:allowed,companies:actor.role==='admin'?fleetCompanies:fleetCompanies.filter(c=>c.id===actor.companyId),role:actor.role,companyId:actor.companyId});
+ res.json({admin:{username:AUTH_USER,displayName:ADMIN_DISPLAY_NAME},users,devices:allowed,companies:actor.role==='admin'?fleetCompanies:fleetCompanies.filter(c=>c.id===actor.companyId),role:actor.role,companyId:actor.companyId});
 });
 app.post('/api/admin/users',async (req:Request,res:Response)=>{
  const actor=managerScope(req);if(!actor){res.sendStatus(403);return;}
@@ -899,6 +1026,58 @@ app.delete('/api/admin/users/:username',async (req:Request,res:Response)=>{
  try {await saveFleetUsers();res.json({success:true});}
  catch {fleetUsers.splice(index,0,target);res.status(507).json({error:'تعذر حفظ الحذف'});}
 });
+// ---------------- HSE / safety centre ----------------
+function vehicleLabel(imei:string):string{
+ const p=vehicleProfiles[imei];
+ if(p?.name)return p.plateNumber?`${p.name} (${p.plateNumber})`:p.name;
+ const u=fleetUsers.find(x=>x.devices.includes(imei)&&(x.vehicleType||x.plateNumber));
+ if(u)return [u.vehicleType,u.plateNumber].filter(Boolean).join(' ');
+ return deviceRepo.get(imei)?.name||imei;
+}
+const safetyDeps={
+ companyOf:(imei:string)=>deviceCompanies[imei]||null,
+ defaultDriverKey:(imei:string)=>{const u=fleetUsers.find(x=>x.enabled&&x.role!=='company_admin'&&x.devices.includes(imei));return u?'user:'+u.username:null;},
+ vehicleLabel,
+ listDevices:()=>deviceRepo.getAll().map(d=>({imei:d.imei,lastPacketAt:d.lastPacketAt||null})),
+};
+async function initSafety(){
+ if(!postgresPool)return;
+ const service=new SafetyService(postgresPool,safetyDeps);
+ try{await service.init();service.start();safety=service;}
+ catch(e){console.error('[Safety] init failed; tracking continues without HSE rules',e);}
+}
+registerSafetyRoutes(app,{
+ service:()=>safety,
+ pool:postgresPool!,
+ identity:sessionIdentity,
+ visibleImeis:(req:Request)=>visibleDevices(req).map(d=>d.imei),
+ companyOf:(imei:string)=>deviceCompanies[imei]||null,
+ companyExists:(id:string)=>fleetCompanies.some(c=>c.id===id),
+ vehicleLabel,
+ userDriverLabel:(username:string)=>{const u=fleetUsers.find(x=>x.username===username);return u?(u.driverName||u.displayName):null;},
+});
+// Tracker onboarding (admin): pre-register an IMEI so the allow-list accepts it, and list
+// recently rejected IMEIs so a new device can be approved with one click.
+app.get('/api/admin/tracker-registrations',(req:Request,res:Response)=>{
+ if(sessionIdentity(req)?.role!=='admin'){res.sendStatus(403);return;}
+ res.setHeader('Cache-Control','no-store');
+ res.json({mode:TRACKER_REGISTRATION,rejected:[...rejectedTrackers.entries()].map(([imei,v])=>({imei,...v})).sort((a,b)=>b.lastAt.localeCompare(a.lastAt))});
+});
+app.post('/api/admin/devices',async(req:Request,res:Response)=>{
+ if(sessionIdentity(req)?.role!=='admin'){res.sendStatus(403);return;}
+ const imei=typeof req.body?.imei==='string'?req.body.imei.trim():'';
+ if(!/^[0-9]{15}$/.test(imei)){res.status(400).json({error:'IMEI يجب أن يحتوي على 15 رقماً'});return;}
+ const companyId=req.body?.companyId;
+ if(companyId!==undefined&&companyId!==null&&companyId!==''&&!fleetCompanies.some(c=>c.id===companyId)){res.status(400).json({error:'الشركة غير موجودة'});return;}
+ if(!postgresPool){res.sendStatus(503);return;}
+ try{
+  await postgresPool.query('INSERT INTO tracker_devices(imei) VALUES($1) ON CONFLICT (imei) DO NOTHING',[imei]);
+  if(!deviceRepo.get(imei))deviceRepo.upsert(imei,new Date().toISOString(),false);
+  if(typeof companyId==='string'&&companyId){deviceCompanies[imei]=companyId;await persistIdentityState();}
+  rejectedTrackers.delete(imei);
+  res.status(201).json({success:true,imei});
+ }catch(e){console.error('[Register device]',e);res.sendStatus(500);}
+});
 // Oil & Gas settings: company-scoped, transactional audit; no tracker protocol changes.
 async function ensureOilSafetyTables(){
  if(!postgresPool)throw new Error('Database unavailable');
@@ -928,7 +1107,8 @@ app.use('/api',(req:Request,res:Response,next)=>{
  if(who.role==='admin'){next();return;}
  if(req.path==='/devices'&&req.method==='GET'){next();return;}
  const smartMatch=req.path.match(/^\/smart-fleet\/([^/]+)(?:\/.*)?$/);
- if(smartMatch&&req.method==='GET'&&fleetAccess(req,smartMatch[1])){next();return;}
+ // Reads for anyone with vehicle access; writes additionally require a manager (checked in each handler).
+ if(smartMatch&&fleetAccess(req,smartMatch[1])&&(req.method==='GET'||managerScope(req))){next();return;}
  const match=req.path.match(/^\/devices\/([^/]+)(?:\/.*)?$/);
  if(match&&fleetAccess(req,match[1])){
    if(req.method==='GET'){next();return;}
@@ -1055,7 +1235,6 @@ app.patch('/api/smart-fleet/:imei/orders/:id', async(req:Request,res:Response)=>
 
 app.get('/api/devices', (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
-  const who = sessionIdentity(_req);
   res.json(visibleDevices(_req));
 });
 
@@ -1139,13 +1318,14 @@ app.get('/api/diagnostics/download-log', (_req: Request, res: Response) => {
   res.download(filePath, 'fmb140_packet_diagnostic.log');
 });
 
+// Per-vehicle download contains ONLY that vehicle's packets (the shared file holds every tenant's data).
 app.get('/api/devices/:imei/diagnostics/download', (req: Request, res: Response) => {
-  const filePath = diagnosticLogger.getJsonPath();
-  if (!fs.existsSync(filePath)) {
-    res.status(404).json({ error: 'Diagnostic log file not found' });
-    return;
-  }
-  res.download(filePath, `fmb140_packet_diagnostic_${req.params.imei}.json`);
+  const imei = String(req.params.imei);
+  if (!/^[0-9]{15}$/.test(imei) || !fleetAccess(req, imei)) { res.sendStatus(403); return; }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="fmb140_packet_diagnostic_${imei}.json"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(JSON.stringify(diagnosticLogger.getEntriesForImei(imei), null, 2));
 });
 
 app.post('/api/diagnostics/clear', (_req: Request, res: Response) => {
@@ -1167,26 +1347,71 @@ app.get('/api/devices/:imei/history', async (req: Request, res: Response) => {
 });
 
 // Trips endpoint: Segments recorded history into discrete vehicle trips
-app.get('/api/devices/:imei/trips', (req: Request, res: Response) => {
+// Trips are rebuilt from the durable PostgreSQL history, so they survive redeploys.
+app.get('/api/devices/:imei/trips', async (req: Request, res: Response) => {
   const imei = String(req.params.imei);
-  const history = telemetryRepo.getHistory(imei, 5000);
-  const records = history.map((h) => h.record);
-  const trips = segmentRecordsIntoTrips(records);
-  res.json(trips);
+  if(!fleetAccess(req,imei)){res.sendStatus(403);return;}
+  try {
+    let records: AvlRecord[];
+    if (postgresPool) {
+      const q = await postgresPool.query('SELECT record FROM (SELECT record, gps_time FROM tracker_telemetry WHERE imei=$1 ORDER BY gps_time DESC LIMIT 5000) t ORDER BY gps_time ASC', [imei]);
+      records = q.rows.map(r => r.record as AvlRecord);
+    } else {
+      records = telemetryRepo.getHistory(imei, 5000).map((h) => h.record);
+    }
+    res.json(segmentRecordsIntoTrips(records));
+  } catch (e) { console.error('[Trips]', e); res.sendStatus(503); }
 });
 
 // Delete history endpoint
-app.delete('/api/devices/:imei/history', (req: Request, res: Response) => {
+// Destructive endpoints are admin-only (enforced by the tenant middleware) and remove the
+// data from PostgreSQL too; previously deleted data came back after a restart.
+app.delete('/api/devices/:imei/history', async (req: Request, res: Response) => {
   const imei = String(req.params.imei);
-  telemetryRepo.clearHistory(imei);
-  res.json({ success: true, message: 'History cleared' });
+  if (!/^[0-9]{15}$/.test(imei)) { res.sendStatus(400); return; }
+  try {
+    if (postgresPool) {
+      await postgresPool.query('DELETE FROM tracker_telemetry WHERE imei=$1', [imei]);
+      await postgresPool.query('DELETE FROM fleet_daily_stats WHERE imei=$1', [imei]).catch(() => undefined);
+    }
+    telemetryRepo.clearHistory(imei);
+    safety?.forgetDevice(imei);
+    res.json({ success: true, message: 'History cleared' });
+  } catch (e) { console.error('[Delete history]', e); res.sendStatus(500); }
 });
 
-// Delete device endpoint
-app.delete('/api/devices/:imei', (req: Request, res: Response) => {
+app.delete('/api/devices/:imei', async (req: Request, res: Response) => {
   const imei = String(req.params.imei);
+  if (!/^[0-9]{15}$/.test(imei)) { res.sendStatus(400); return; }
+  if (activeDeviceSockets.has(imei)) { res.status(409).json({ error: 'الجهاز متصل الآن؛ افصله أولاً ثم احذفه' }); return; }
+  if (!postgresPool) { res.sendStatus(503); return; }
+  const client = await postgresPool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM fleet_work_order_parts WHERE work_order_id IN (SELECT id FROM fleet_work_orders WHERE imei=$1)', [imei]);
+    for (const table of ['fleet_work_orders', 'fleet_maintenance_plans', 'fleet_diagnostic_events', 'tracker_telemetry', 'fleet_vehicle_profiles']) {
+      await client.query(`DELETE FROM ${table} WHERE imei=$1`, [imei]);
+    }
+    if (safety) await safety.deleteDeviceData(client, imei);
+    await client.query('DELETE FROM tracker_devices WHERE imei=$1', [imei]);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    console.error('[Delete device]', e);
+    res.sendStatus(500);
+    return;
+  } finally {
+    client.release();
+  }
   deviceRepo.delete(imei);
   telemetryRepo.clearHistory(imei);
+  safety?.forgetDevice(imei);
+  delete vehicleProfiles[imei];
+  if (deviceCompanies[imei] || fleetUsers.some(u => u.devices.includes(imei))) {
+    delete deviceCompanies[imei];
+    for (const u of fleetUsers) u.devices = u.devices.filter(d => d !== imei);
+    await persistIdentityState().catch(e => console.error('[Delete device] identity save', e));
+  }
   res.json({ success: true });
 });
 
@@ -1226,3 +1451,12 @@ async function startServer() {
 startServer().catch((err) => {
   console.error('Failed to start server:', err);
 });
+
+// Flush local caches on shutdown (Railway sends SIGTERM on redeploy).
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    try { deviceRepo.flush(); telemetryRepo.flush(); } catch {}
+    tcpServer.close();
+    setTimeout(() => process.exit(0), 1500).unref();
+  });
+}

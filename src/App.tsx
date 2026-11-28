@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import { SmartFleet } from './components/SmartFleet.tsx';
+import { SafetyCenter } from './components/SafetyCenter.tsx';
 import { AccessControl } from './components/AccessControl.tsx';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Navbar } from './components/Navbar.tsx';
@@ -326,6 +327,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
             <span><strong>ZainFleet AI</strong><small>{isAr ? 'إدارة الأسطول الذكية' : 'Smart fleet management'}</small></span>
           </button>
           <div className="zf-mobile-top-actions">{(role==='admin'||role==='company_admin')&&<button type="button" onClick={()=>setCurrentTab('access-control')} aria-label="إدارة المستخدمين" title="إدارة المستخدمين"><Users size={19}/></button>}
+            <button type="button" className={currentTab === 'safety' ? 'active' : ''} onClick={() => setCurrentTab('safety')} aria-label="مركز السلامة" title="مركز السلامة"><ShieldCheck size={19} /></button>
             <button type="button" className={currentTab === 'map' ? 'active' : ''} onClick={() => setCurrentTab('map')} aria-label={isAr ? 'التتبع المباشر' : 'Live map'} title={isAr ? 'التتبع المباشر' : 'Live map'}><Radio size={19} /></button>
             <button type="button" className={currentTab === 'alerts' ? 'active zf-mobile-alert-btn' : 'zf-mobile-alert-btn'} onClick={() => setCurrentTab('alerts')} aria-label={isAr ? 'التنبيهات' : 'Alerts'} title={isAr ? 'التنبيهات' : 'Alerts'}><Bell size={19} />{unreadAlertsCount > 0 && <i>{unreadAlertsCount > 99 ? '99+' : unreadAlertsCount}</i>}</button>
             <button type="button" onClick={() => setProfileOpen(true)} aria-label="الملف الشخصي" title="الملف الشخصي"><Settings size={19} /></button>
@@ -336,7 +338,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
 
         <div className="zf-pixel-topbar">
           <div className="zf-pixel-brand"><Car size={46}/><strong>نظام تتبع المركبات</strong><small>Vehicle Tracking System</small></div>
-          <nav aria-label="التنقل الرئيسي">{([['dashboard','الرئيسية','⌂'],['map','التتبع المباشر','◎'],['vehicle-profiles','المركبات','▣'],['alerts','التنبيهات','♧'],['smart-fleet','الصيانة الذكية','⚒'],['diagnostics','الأعطال','⚒'],['trips','الرحلات','▤'],['fleet-reports','تقارير PDF','▤'],['users','المستخدمون','♙'],['sensors','الإعدادات','⚙']] as const).filter(([tab])=>(tab!=='users'&&tab!=='vehicle-profiles')||role!=='user').map(([tab,label,icon])=><button type="button" key={tab} className={currentTab===tab?'active':''} onClick={()=>setCurrentTab(tab)}><b>{icon}</b><span>{label}</span>{tab==='alerts'&&unreadAlertsCount>0&&<i>{unreadAlertsCount}</i>}</button>)}</nav>
+          <nav aria-label="التنقل الرئيسي">{([['dashboard','الرئيسية','⌂'],['map','التتبع المباشر','◎'],['vehicle-profiles','المركبات','▣'],['alerts','التنبيهات','♧'],['safety','السلامة HSE','⛑'],['smart-fleet','الصيانة الذكية','⚒'],['diagnostics','الأعطال','⚒'],['trips','الرحلات','▤'],['fleet-reports','تقارير PDF','▤'],['users','المستخدمون','♙'],['sensors','الإعدادات','⚙']] as const).filter(([tab])=>(tab!=='users'&&tab!=='vehicle-profiles')||role!=='user').map(([tab,label,icon])=><button type="button" key={tab} className={currentTab===tab?'active':''} onClick={()=>setCurrentTab(tab)}><b>{icon}</b><span>{label}</span>{tab==='alerts'&&unreadAlertsCount>0&&<i>{unreadAlertsCount}</i>}</button>)}</nav>
           <div className="zf-pixel-account"><button type="button" onClick={()=>setProfileOpen(true)} title="الملف الشخصي">{displayName||roleLabel}</button><button type="button" onClick={onLogout} title="تسجيل الخروج"><LogOut size={18}/></button></div>
         </div>
         <div className="zf-ref-shell">
@@ -353,7 +355,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
  <div className="flex items-center justify-between gap-2 mb-3"><strong>ZainFleet AI</strong><span className="text-xs text-cyan-300">{devices.length} مركبة مسجلة</span></div>
  <label className="block text-xs text-slate-400 mb-1">المركبة المختارة</label>
  <select aria-label="اختيار المركبة" className="w-full rounded-xl border border-slate-600 bg-slate-800 p-3 text-white" value={selectedImei||''} onChange={e=>setSelectedImei(e.target.value||null)}><option value="">اختر مركبة</option>{devices.map(d=><option key={d.imei} value={d.imei}>{customNames[d.imei]||d.name||d.imei} — {d.connected?'متصلة':'غير متصلة'}</option>)}</select>
- <nav className="grid grid-cols-3 gap-2 mt-3">{[['dashboard','الرئيسية'],...(role==='company_admin'?[['access-control','إدارة المستخدمين']]:[]),['smart-fleet','الصيانة'],['vehicle','الحالة الفنية'],['map','التتبع'],['alerts','التنبيهات'],['trips','الرحلات'],['fleet-reports','تقارير PDF']].map(([tab,label])=><button key={tab} type="button" onClick={()=>{if(tab==='dashboard')setShowCompanyVehicle(false);setCurrentTab(tab)}} className={'rounded-xl border p-2 text-xs font-bold '+(currentTab===tab?'border-cyan-400 bg-cyan-900 text-white':'border-slate-700 bg-slate-800 text-slate-200')}>{label}</button>)}</nav>
+ <nav className="grid grid-cols-3 gap-2 mt-3">{[['dashboard','الرئيسية'],...(role==='company_admin'?[['access-control','إدارة المستخدمين']]:[]),['safety','السلامة HSE'],['smart-fleet','الصيانة'],['vehicle','الحالة الفنية'],['map','التتبع'],['alerts','التنبيهات'],['trips','الرحلات'],['fleet-reports','تقارير PDF']].map(([tab,label])=><button key={tab} type="button" onClick={()=>{if(tab==='dashboard')setShowCompanyVehicle(false);setCurrentTab(tab)}} className={'rounded-xl border p-2 text-xs font-bold '+(currentTab===tab?'border-cyan-400 bg-cyan-900 text-white':'border-slate-700 bg-slate-800 text-slate-200')}>{label}</button>)}</nav>
  </section>
             {role==='company_admin'&&currentTab==='dashboard'&&showCompanyVehicle&&devices.find(d=>d.imei===selectedImei)&&<CompanyVehicleDetail key={selectedImei} device={devices.find(d=>d.imei===selectedImei)!} onBack={()=>{setShowCompanyVehicle(false);window.scrollTo(0,0)}}/>}
 {role==='company_admin'&&currentTab==='dashboard'&&!showCompanyVehicle&&<CompanyFleetOverview devices={devices} onSelect={id=>{setSelectedImei(id);setShowCompanyVehicle(true);setCurrentTab('dashboard');window.scrollTo(0,0)}}/>}
@@ -363,7 +365,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
 {role!=='company_admin'&&<><section dir="rtl" className="rounded-xl border border-slate-700 bg-[#101827] p-4 mb-5 text-white shadow-lg">
 <div className="flex flex-wrap justify-between items-center gap-3 mb-5"><div><p className="text-xs tracking-widest text-cyan-300">ZAINFLEET AI</p><h2 className="text-2xl font-bold">مركز قيادة الأسطول</h2><p className="text-sm text-slate-400">مراقبة الاتصال والحالة التشغيلية</p></div><span className="rounded-full border border-cyan-800 px-3 py-2 text-xs">{serverHealthy?'الخادم يستجيب':'الخادم غير متاح'}</span></div>
 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['المركبات المسجلة',devices.length],['المتصلة',devices.filter(d=>d.connected).length],['غير المتصلة',devices.filter(d=>!d.connected).length],['تنبيهات المركبة المختارة',selectedDevice&&telemetry?.imei===selectedDevice.imei?unreadAlertsCount:'—']].map(([label,value])=><div key={label} className="rounded-lg border border-slate-700 bg-[#1b2637] p-4"><p className="text-xs text-slate-400">{label}</p><strong className="text-3xl text-cyan-300">{value}</strong></div>)}</div>
-<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">{[['diagnostics','التشخيص الفني'],['smart-fleet','الصيانة'],['map','التتبع المباشر'],['fleet-reports','تقارير PDF']].map(([tab,label])=><button key={tab} type="button" onClick={()=>setCurrentTab(tab)} className="rounded-xl border border-cyan-900 bg-slate-800 p-3 text-sm text-white">{label}</button>)}</div>
+<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">{[['safety','مركز السلامة HSE'],['diagnostics','التشخيص الفني'],['smart-fleet','الصيانة'],['map','التتبع المباشر'],['fleet-reports','تقارير PDF']].map(([tab,label])=><button key={tab} type="button" onClick={()=>setCurrentTab(tab)} className="rounded-xl border border-cyan-900 bg-slate-800 p-3 text-sm text-white">{label}</button>)}</div>
 </section>
               <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 340px),1fr))',gap:14,alignItems:'start'}}>
 <div style={{display:'grid',gap:14,minWidth:0}}><section style={{gridArea:"auto",minWidth:0,background:"#151e2d",border:"1px solid #29364a",borderRadius:10}} className="zf-pixel-panel zf-pixel-map">
@@ -522,6 +524,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
 
         {/* View 8: Privacy Policy */}
         {currentTab === 'privacy' && <PrivacyPolicy />}
+        {currentTab === 'safety' && <SafetyCenter role={role} devices={devices.map(d => ({ ...d, name: customNames[d.imei] || d.name }))} />}
         {currentTab === 'access-control' && (role==='company_admin'?<UsersManagement/>:<AccessControl role={role}/>)}
           </div>
         </div>
