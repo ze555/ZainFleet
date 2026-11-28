@@ -1015,3 +1015,30 @@
 .zf-blue-command .zf-blue-kpis>div{padding:12px!important;min-width:0}.zf-blue-command .zf-blue-kpis>div>div:last-child{text-shadow:0 0 14px #38bdf855;}
 .zf-blue-command .zf-blue-table{overflow:hidden}.zf-blue-table thead{background:#153a65;color:#c6e5ff}.zf-blue-table td,.zf-blue-table th{border-bottom:1px solid #28496a}.zf-blue-table tbody tr:nth-child(even){background:#14335966}.zf-blue-table tbody tr:hover{background:#1e4976}.zf-blue-command .leaflet-container{border:1px solid #4b8bc2;box-shadow:0 0 12px #3caaff33}.zf-blue-command button{transition:background .2s,border-color .2s}.zf-blue-command .zf-blue-mapgrid .max-h-\\[740px\\]{scrollbar-color:#356796 #091e3d;}
 @media(min-width:1200px){.zf-blue-command{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.65fr);gap:12px;align-items:start}.zf-blue-command>*{margin-top:0!important;grid-column:1/-1}.zf-blue-command .zf-blue-kpis{grid-column:2;grid-row:5;grid-template-columns:repeat(2,minmax(0,1fr));align-self:start}.zf-blue-command .zf-blue-mapgrid{grid-column:1;grid-row:5;display:block}.zf-blue-command .zf-blue-mapgrid>div+div{margin-top:12px;max-height:240px}.zf-blue-command .zf-blue-table{grid-column:1/-1}}
+
+
+/* Compact fleet map tags: vehicle first, driver only at close zoom. */
+.zf-fleet-shell .leaflet-tooltip.zf-compact-vehicle-label,
+.leaflet-tooltip.zf-compact-vehicle-label {
+  background:rgba(8,20,35,.94);
+  color:#f8fafc;
+  border:1px solid #43627b;
+  border-radius:7px;
+  padding:3px 6px;
+  box-shadow:0 2px 6px #0004;
+  max-width:110px;
+  line-height:1.1;
+}
+.leaflet-tooltip.zf-compact-vehicle-label::before {display:none}
+.zf-compact-vehicle-label .zf-map-tag {display:flex;flex-direction:column;gap:2px;min-width:0;text-align:center;max-width:96px}
+.zf-compact-vehicle-label .zf-map-car-name {font:700 10px/1.2 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zf-compact-vehicle-label .zf-map-driver-name {display:none;font:400 9px/1.2 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zf-fleet-shell .leaflet-tooltip.zf-compact-vehicle-label .zf-map-driver-name {color:#b6c9db!important}
+.zf-map-close-zoom .zf-compact-vehicle-label {max-width:138px}
+.zf-map-close-zoom .zf-compact-vehicle-label .zf-map-tag {max-width:124px}
+.zf-map-close-zoom .zf-compact-vehicle-label .zf-map-driver-name {display:block}
+.leaflet-tooltip.zf-compact-vehicle-label.zf-tag-critical {border-color:#f87171}
+.leaflet-tooltip.zf-compact-vehicle-label.zf-tag-warning {border-color:#fbbf24}
+.leaflet-tooltip.zf-compact-vehicle-label.zf-tag-offline {border-color:#94a3b8}
+.zf-moving-car .zf-map-car-dot {display:grid;place-items:center;width:26px;height:26px;border:2px solid #f8fafc;border-radius:9px;box-shadow:0 2px 6px #0005;box-sizing:border-box}
+@media(max-width:600px){.leaflet-tooltip.zf-compact-vehicle-label{padding:2px 4px;max-width:100px}.zf-compact-vehicle-label .zf-map-car-name{font-size:9px}}
