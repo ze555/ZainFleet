@@ -912,10 +912,12 @@ app.get('/api/oil-safety',async(req:Request,res:Response)=>{
 app.put('/api/oil-safety',async(req:Request,res:Response)=>{
  const actor=managerScope(req);if(!actor?.companyId){res.sendStatus(403);return;}
  const {speedLimit,zone,journey}=req.body??{};
- const validZone=zone===null||(zone&&Number.isFinite(zone.lat)&&Math.abs(zone.lat)<=90&&Number.isFinite(zone.lng)&&Math.abs(zone.lng)<=180&&Number.isFinite(zone.radius)&&zone.radius>=100&&zone.radius<=100000);
+ const validRect=zone?.kind==='rectangle'&&[zone.south,zone.north,zone.west,zone.east].every(Number.isFinite)&&zone.south>=-85&&zone.north<=85&&zone.west>=-180&&zone.east<=180&&zone.north-zone.south>=0.00001&&zone.east-zone.west>=0.00001;
+ const validCircle=zone&&(zone.kind===undefined||zone.kind==='circle')&&Number.isFinite(zone.lat)&&Math.abs(zone.lat)<=90&&Number.isFinite(zone.lng)&&Math.abs(zone.lng)<=180&&Number.isFinite(zone.radius)&&zone.radius>=100&&zone.radius<=100000;
+ const validZone=zone===null||validRect||validCircle;
  const validJourney=journey===null||(journey&&typeof journey.imei==='string'&&fleetAccess(req,journey.imei)&&typeof journey.destination==='string'&&journey.destination.trim().length>0&&journey.destination.length<=200&&typeof journey.eta==='string'&&Number.isFinite(Date.parse(journey.eta)));
  if(!Number.isFinite(speedLimit)||speedLimit<5||speedLimit>160||!validZone||!validJourney){res.sendStatus(400);return;}
- const settings={speedLimit,zone:zone?{lat:zone.lat,lng:zone.lng,radius:zone.radius}:null,journey:journey?{imei:journey.imei,destination:journey.destination,eta:journey.eta}:null};
+ const settings={speedLimit,zone:zone===null?null:validRect?{kind:'rectangle',south:zone.south,north:zone.north,west:zone.west,east:zone.east}:{kind:'circle',lat:zone.lat,lng:zone.lng,radius:zone.radius},journey:journey?{imei:journey.imei,destination:journey.destination,eta:journey.eta}:null};
  try{await ensureOilSafetyTables();await postgresPool!.query(`WITH saved AS (INSERT INTO fleet_oil_safety(company_id,settings) VALUES($1,$2::jsonb) ON CONFLICT(company_id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now() RETURNING company_id,settings) INSERT INTO fleet_oil_safety_audit(company_id,actor,settings) SELECT company_id,$3,settings FROM saved`,[actor.companyId,JSON.stringify(settings),actor.user]);res.json({success:true});}catch{res.sendStatus(503);}
 });
 app.get('/api/oil-safety/audit',async(req:Request,res:Response)=>{
