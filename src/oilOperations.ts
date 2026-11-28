@@ -132,6 +132,28 @@ export function attachOilOperations(app:Express,deps:Deps){
  app.get('/api/oil-operations/signal-events',async(req,res)=>{
  const a=guard(req,res);if(!a)return;try{await init();const q=await pool!.query('SELECT id::text,imei,event_type,gps_time,observed_at,detail FROM fleet_oil_signal_events WHERE company_id=$1 ORDER BY gps_time DESC LIMIT 500',[a.companyId]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
  });
+ // Optional AI: send only explicitly approved aggregate counts, never routes, names, IMEIs or coordinates.
+ const aiLast=new Map<string,number>();
+ app.get('/api/oil-operations/ai-status',(req,res)=>{const a=guard(req,res);if(!a)return;res.setHeader('Cache-Control','no-store');res.json({enabled:!!process.env.OPENAI_API_KEY})});
+ app.post('/api/oil-operations/ai-summary',async(req,res)=>{
+ const a=guard(req,res);if(!a)return;if(req.body?.consent!==true){res.sendStatus(400);return;}
+ if(!process.env.OPENAI_API_KEY){res.status(503).json({error:'AI provider not configured'});return;}
+ if(Date.now()-(aiLast.get(a.companyId)||0)<60000){res.sendStatus(429);return;}
+ aiLast.set(a.companyId,Date.now());
+ try{await init();const r=await pool!.query(`SELECT
+ count(*) FILTER(WHERE kind='fences' AND data->>'status'='active')::int AS active_sites,
+ count(*) FILTER(WHERE kind='journeys' AND data->>'status'='active')::int AS active_journeys,
+ count(*) FILTER(WHERE kind='journeys' AND data->>'status'='active' AND (data->>'eta')::timestamptz<now())::int AS overdue_journeys,
+ count(*) FILTER(WHERE kind='incidents' AND data->>'status'<>'closed')::int AS open_incidents,
+ count(*) FILTER(WHERE kind='incidents' AND data->>'status'<>'closed' AND data->>'priority'='urgent')::int AS urgent_incidents
+ FROM fleet_oil_records WHERE company_id=$1`,[a.companyId]);
+ const counts={...r.rows[0],fleet_size:deps.devices(req).length};
+ const upstream=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Authorization':'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},signal:AbortSignal.timeout(20000),body:JSON.stringify({model:process.env.OIL_AI_MODEL||'gpt-4.1-mini',store:false,max_output_tokens:500,instructions:'اكتب ملخصاً إدارياً عربياً قصيراً من الأعداد المجمعة فقط. لا تخترع بيانات أو تشخيصات أو تقديرات جاهزية أو توفير. اذكر أن الأرقام ليست ضمان سلامة، وقدم أولويات مراجعة بشرية لا قرارات آلية للطوارئ.',input:JSON.stringify(counts)})});
+ if(!upstream.ok){res.status(502).json({error:'AI provider unavailable'});return;}
+ const response=await upstream.json();const answer=(response.output||[]).flatMap((o:any)=>Array.isArray(o.content)?o.content:[]).filter((v:any)=>v.type==='output_text'&&typeof v.text==='string').map((v:any)=>v.text).join('\n');
+ if(!answer){res.sendStatus(502);return;}res.json({answer,counts});
+ }catch{res.sendStatus(503)}
+ });
  app.get('/api/oil-operations/:kind',async(req,res)=>{
  const a=guard(req,res);if(!a)return;const k=String(req.params.kind);if(!kindOk(k)){res.sendStatus(404);return;}
  try{await init();const q=await pool!.query('SELECT id,data,created_at,updated_at FROM fleet_oil_records WHERE company_id=$1 AND kind=$2 ORDER BY updated_at DESC LIMIT 500',[a.companyId,k]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
