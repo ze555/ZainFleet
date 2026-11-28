@@ -1,3 +1,4 @@
+import { seedOilShowcase, DEMO_COMPANY, DEMO_IDS } from './src/demoShowcase.js';
 import { attachOilOperations, startOilMonitor } from './src/oilOperations.js';
 import net from 'node:net';
 import { initPostgres, persistAvlBatch, pool as postgresPool } from './src/db/postgres.js';
@@ -281,7 +282,7 @@ async function normalizeDemoFaultLabels(){
  const r=await postgresPool.query("UPDATE fleet_diagnostic_events SET description=regexp_replace(description, '^محاكاة تجريبية - ', '') WHERE imei=ANY($1::text[]) AND evidence->>'demo'='true' AND description LIKE 'محاكاة تجريبية - %'",[ids]);
  console.log('[Demo] Normalized diagnostic labels: '+r.rowCount);
 }
-const postgresReady=initPostgres().then(loadIdentityState).then(()=>seedDemoFleet().catch(e=>console.error('[Demo] Seed failed',e))).then(()=>updateDemoProfileNames().catch(e=>console.error('[Demo] Profile update failed',e))).then(()=>enrichDemoFaults().catch(e=>console.error('[Demo] Fault seed failed',e))).then(()=>normalizeDemoFaultLabels().catch(e=>console.error('[Demo] Label update failed',e))).then(restoreRegisteredDevices).catch(err => { console.error('[Postgres] Startup failed:', err); process.exit(1); throw err; });
+const postgresReady=initPostgres().then(loadIdentityState).then(()=>seedDemoFleet().catch(e=>console.error('[Demo] Seed failed',e))).then(()=>updateDemoProfileNames().catch(e=>console.error('[Demo] Profile update failed',e))).then(()=>enrichDemoFaults().catch(e=>console.error('[Demo] Fault seed failed',e))).then(()=>normalizeDemoFaultLabels().catch(e=>console.error('[Demo] Label update failed',e))).then(()=>seedOilShowcase().catch(e=>console.error('[Showcase] Seed failed',e))).then(restoreRegisteredDevices).catch(err => { console.error('[Postgres] Startup failed:', err); process.exit(1); throw err; });
 
 // --- Teltonika TCP Server (raw TCP socket) ---
 // Separate internal listeners: FMB140 TCP on 5000, web/API on 8080.
@@ -600,7 +601,7 @@ function fleetAccess(req:Request,imei:string):boolean {
  // Backward-compatible legacy users with pre-existing device grants.
  return (identity.role==='user'||identity.role==='employee')&&user.devices.includes(imei)&&!deviceCompanies[imei];
 }
-function visibleDevices(req:Request):DeviceInfo[]{return deviceRepo.getAll().filter(d=>fleetAccess(req,d.imei)).map(d=>deviceCompanies[d.imei]==='zf-demo-company-v1'?{...d,name:(fleetUsers.find(u=>u.companyId==='zf-demo-company-v1'&&u.devices.includes(d.imei)&&u.vehicleType)?.vehicleType||d.imei),connected:false,tcpConnected:false,connectionStatus:'offline'}:d);}
+function visibleDevices(req:Request):DeviceInfo[]{return deviceRepo.getAll().filter(d=>fleetAccess(req,d.imei)).map(d=>deviceCompanies[d.imei]==='zf-demo-company-v1'?{...d,name:(fleetUsers.find(u=>u.companyId==='zf-demo-company-v1'&&u.devices.includes(d.imei)&&u.vehicleType)?.vehicleType||d.imei),connected:false,tcpConnected:false,connectionStatus:'offline',demo:true}:d);}
 function managerScope(req:Request):{user:string;role:FleetRole;companyId:string|null}|null {
  const identity=sessionIdentity(req);
  return identity&&(identity.role==='admin'||identity.role==='company_admin')?identity:null;
@@ -1091,7 +1092,7 @@ app.get('/api/devices/:imei', (req: Request, res: Response) => {
 app.get('/api/devices/:imei/latest', async (req: Request, res: Response) => {
   const imei = String(req.params.imei);
   if(!fleetAccess(req,imei)){res.sendStatus(403);return;}
-  let latest = telemetryRepo.getLatest(imei);
+  let latest = deviceCompanies[imei]===DEMO_COMPANY&&DEMO_IDS.includes(imei)?null:telemetryRepo.getLatest(imei);
   if(!latest && postgresPool){try{const q=await postgresPool.query('SELECT record,received_at FROM tracker_telemetry WHERE imei=$1 ORDER BY gps_time DESC LIMIT 1',[imei]);if(q.rows[0])latest={imei,record:q.rows[0].record,receivedAt:new Date(q.rows[0].received_at).toISOString()};}catch(e){console.error('[Postgres] latest lookup',e);res.sendStatus(503);return;}}
   if (!latest) {
     res.status(404).json({ error: 'No telemetry record found for device' });
@@ -1185,8 +1186,10 @@ app.get('/api/devices/:imei/history', async (req: Request, res: Response) => {
 });
 
 // Trips endpoint: Segments recorded history into discrete vehicle trips
-app.get('/api/devices/:imei/trips', (req: Request, res: Response) => {
+app.get('/api/devices/:imei/trips', async (req: Request, res: Response) => {
   const imei = String(req.params.imei);
+  if(!fleetAccess(req,imei)){res.sendStatus(403);return;}
+  if(postgresPool&&deviceCompanies[imei]===DEMO_COMPANY&&DEMO_IDS.includes(imei)){try{const q=await postgresPool.query('SELECT record FROM tracker_telemetry WHERE imei=$1 ORDER BY gps_time DESC LIMIT 5000',[imei]);res.json(segmentRecordsIntoTrips(q.rows.map(r=>r.record)));return;}catch(e){console.error('[Showcase trips]',e);res.sendStatus(503);return;}}
   const history = telemetryRepo.getHistory(imei, 5000);
   const records = history.map((h) => h.record);
   const trips = segmentRecordsIntoTrips(records);
