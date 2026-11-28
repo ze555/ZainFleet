@@ -12,11 +12,68 @@ function init(){if(!pool)throw Error('DB unavailable');return ready??=pool.query
 CREATE TABLE IF NOT EXISTS fleet_oil_records(id uuid PRIMARY KEY,company_id text NOT NULL,kind text NOT NULL,data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS fleet_oil_records_company_kind ON fleet_oil_records(company_id,kind,updated_at DESC);
 CREATE TABLE IF NOT EXISTS fleet_oil_records_audit(id bigserial PRIMARY KEY,company_id text NOT NULL,record_id uuid NOT NULL,actor text NOT NULL,action text NOT NULL,data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS fleet_geofence_state(fence_id uuid NOT NULL,imei text NOT NULL,last_gps timestamptz NOT NULL,inside boolean NOT NULL,speeding boolean NOT NULL,checked_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(fence_id,imei));
+CREATE TABLE IF NOT EXISTS fleet_geofence_events(id bigserial PRIMARY KEY,company_id text NOT NULL,fence_id uuid NOT NULL,fence_name text NOT NULL,imei text NOT NULL,event_type text NOT NULL,gps_time timestamptz NOT NULL,observed_at timestamptz NOT NULL DEFAULT now(),speed_kmh integer NOT NULL,UNIQUE(fence_id,imei,event_type,gps_time));
+CREATE INDEX IF NOT EXISTS fleet_geofence_events_company_time ON fleet_geofence_events(company_id,gps_time DESC);
 `).catch(e=>{ready=null;throw e})}
+// Isolated periodic reader of persisted telemetry; never runs in the TCP/ACK path.
+let monitoring=false;
+let running=false;
+function insideZone(z:any,lat:number,lng:number){
+ if(z.kind==='rectangle')return lat>=z.south&&lat<=z.north&&lng>=z.west&&lng<=z.east;
+ const rad=Math.PI/180,dlat=(lat-z.lat)*rad,dlng=(lng-z.lng)*rad;
+ const h=Math.sin(dlat/2)**2+Math.cos(z.lat*rad)*Math.cos(lat*rad)*Math.sin(dlng/2)**2;
+ return 6371000*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))))<=z.radius;
+}
+async function monitorGeofences(){
+ if(running||!pool)return;running=true;
+ let client:import('pg').PoolClient|undefined;
+ try{
+ await init();client=await pool.connect();await client.query('BEGIN');await client.query("SET LOCAL statement_timeout='5s'");
+ const lock=await client.query('SELECT pg_try_advisory_xact_lock(71833012) AS locked');
+ if(!lock.rows[0]?.locked){await client.query('ROLLBACK');return}
+ // Fairly rotate through at most 100 active fence/vehicle pairs per pass.
+ // Demo company is deliberately excluded from automatic operational alerts.
+ const pairs=await client.query(`SELECT f.id,f.company_id,f.data,td.imei,s.last_gps,s.inside,s.speeding
+ FROM fleet_oil_records f CROSS JOIN fleet_identity_state i
+ CROSS JOIN LATERAL jsonb_each_text(i.assignments) AS a(imei,company_id)
+ JOIN tracker_devices td ON td.imei=a.imei
+ LEFT JOIN fleet_geofence_state s ON s.fence_id=f.id AND s.imei=td.imei
+ WHERE f.kind='fences' AND f.data->>'status'='active' AND i.id=1
+ AND f.company_id=a.company_id AND f.company_id<>'zf-demo-company-v1'
+ AND (f.data->>'all'='true' OR (f.data->'imeis') ? td.imei::text)
+ ORDER BY s.checked_at NULLS FIRST,f.id,td.imei LIMIT 100`);
+ for(const p of pairs.rows){
+ const q=await client.query(`SELECT gps_time,latitude,longitude,speed_kmh FROM tracker_telemetry
+ WHERE imei=$1 AND satellites>0 AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
+ AND (latitude<>0 OR longitude<>0) AND gps_time<=now() AND gps_time>=now()-interval '15 minutes'
+ ORDER BY gps_time DESC,id DESC LIMIT 1`,[p.imei]);
+ const v=q.rows[0];if(!v){await client.query("INSERT INTO fleet_geofence_state(fence_id,imei,last_gps,inside,speeding) VALUES($1,$2,'1970-01-01'::timestamptz,false,false) ON CONFLICT(fence_id,imei) DO UPDATE SET checked_at=now()",[p.id,p.imei]);continue}
+ const time=new Date(v.gps_time),last=p.last_gps?new Date(p.last_gps).getTime():0;
+ const inside=insideZone(p.data.zone,v.latitude,v.longitude),speeding=inside&&v.speed_kmh>p.data.speedLimit;
+ if(time.getTime()>last){
+ const events:string[]=[];
+ if(last&&time.getTime()-last<=15*60000){if(inside!==p.inside)events.push(inside?'enter':'exit');if(speeding&&!p.speeding)events.push('speeding')}
+ for(const event of events)await client.query(`INSERT INTO fleet_geofence_events(company_id,fence_id,fence_name,imei,event_type,gps_time,speed_kmh) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,[p.company_id,p.id,p.data.name,p.imei,event,time,v.speed_kmh]);
+ await client.query(`INSERT INTO fleet_geofence_state(fence_id,imei,last_gps,inside,speeding) VALUES($1,$2,$3,$4,$5) ON CONFLICT(fence_id,imei) DO UPDATE SET last_gps=EXCLUDED.last_gps,inside=EXCLUDED.inside,speeding=EXCLUDED.speeding,checked_at=now()`,[p.id,p.imei,time,inside,speeding]);
+ }else await client.query('UPDATE fleet_geofence_state SET checked_at=now() WHERE fence_id=$1 AND imei=$2',[p.id,p.imei]);
+ }
+ await client.query('COMMIT');
+ }catch(e){if(client)await client.query('ROLLBACK').catch(()=>{});console.warn('[Oil monitor] cycle skipped:',e instanceof Error?e.message:'unknown error');}
+ finally{client?.release();running=false}
+}
+export function startOilMonitor(){
+ if(monitoring||!pool)return;monitoring=true;
+ setInterval(()=>{void monitorGeofences()},30000).unref();
+}
 export function attachOilOperations(app:Express,deps:Deps){
  const guard=(req:Request,res:Response)=>{const a=deps.manager(req);if(!a?.companyId){res.sendStatus(403);return null;}return a as {user:string;companyId:string};};
  const kindOk=(k:string)=>kinds.includes(k as typeof kinds[number]);
  const validImei=(req:Request,v:any)=>typeof v==='string'&&deps.access(req,v)&&deps.devices(req).some(d=>d.imei===v);
+ app.get('/api/oil-operations/geofence-events',async(req,res)=>{
+ const a=guard(req,res);if(!a)return;
+ try{await init();const q=await pool!.query('SELECT id::text,fence_name,imei,event_type,gps_time,observed_at,speed_kmh FROM fleet_geofence_events WHERE company_id=$1 ORDER BY gps_time DESC,id DESC LIMIT 500',[a.companyId]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
+ });
  app.get('/api/oil-operations/:kind',async(req,res)=>{
  const a=guard(req,res);if(!a)return;const k=String(req.params.kind);if(!kindOk(k)){res.sendStatus(404);return;}
  try{await init();const q=await pool!.query('SELECT id,data,created_at,updated_at FROM fleet_oil_records WHERE company_id=$1 AND kind=$2 ORDER BY updated_at DESC LIMIT 500',[a.companyId,k]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
