@@ -1,4 +1,4 @@
-import { attachOilOperations } from './src/oilOperations.js';
+import { attachOilOperations, startOilMonitor } from './src/oilOperations.js';
 import net from 'node:net';
 import { initPostgres, persistAvlBatch, pool as postgresPool } from './src/db/postgres.js';
 import crypto from 'node:crypto';
@@ -1230,6 +1230,7 @@ async function startServer() {
 
   const serverInstance = app.listen(HTTP_PORT, '0.0.0.0', () => {
     console.log(`ZainFleet HTTP server running on http://0.0.0.0:${HTTP_PORT}`);
+    startOilMonitor();
   });
 
   serverInstance.on('error', (err: any) => {
