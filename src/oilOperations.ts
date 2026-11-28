@@ -8,7 +8,7 @@ const str=(v:unknown,n=200)=>typeof v==='string'&&v.trim().length>0&&v.length<=n
 const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const num=(v:any,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 let ready:Promise<unknown>|null=null;
-function init(){if(!pool)throw Error('DB unavailable');return ready??=pool.query(`
+export function ensureOilOperationsTables(){if(!pool)throw Error('DB unavailable');return ready??=pool.query(`
 CREATE TABLE IF NOT EXISTS fleet_oil_records(id uuid PRIMARY KEY,company_id text NOT NULL,kind text NOT NULL,data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS fleet_oil_records_company_kind ON fleet_oil_records(company_id,kind,updated_at DESC);
 CREATE TABLE IF NOT EXISTS fleet_oil_records_audit(id bigserial PRIMARY KEY,company_id text NOT NULL,record_id uuid NOT NULL,actor text NOT NULL,action text NOT NULL,data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
@@ -32,7 +32,7 @@ async function monitorGeofences(){
  if(running||!pool)return;running=true;
  let client:import('pg').PoolClient|undefined;
  try{
- await init();client=await pool.connect();await client.query('BEGIN');await client.query("SET LOCAL statement_timeout='5s'");
+ await ensureOilOperationsTables();client=await pool.connect();await client.query('BEGIN');await client.query("SET LOCAL statement_timeout='5s'");
  const lock=await client.query('SELECT pg_try_advisory_xact_lock(71833012) AS locked');
  if(!lock.rows[0]?.locked){await client.query('ROLLBACK');return}
  // Fairly rotate through at most 100 active fence/vehicle pairs per pass.
@@ -79,7 +79,7 @@ let signalRunning=false;
 async function monitorOilSignals(){
  if(signalRunning||!pool)return;signalRunning=true;let c:import('pg').PoolClient|undefined;
  try{
- await init();c=await pool.connect();await c.query('BEGIN');await c.query("SET LOCAL statement_timeout='5s'");
+ await ensureOilOperationsTables();c=await pool.connect();await c.query('BEGIN');await c.query("SET LOCAL statement_timeout='5s'");
  if(!(await c.query('SELECT pg_try_advisory_xact_lock(71833013) AS locked')).rows[0]?.locked){await c.query('ROLLBACK');return;}
  const q=await c.query(`SELECT f.id,f.company_id,f.kind,f.data,f.created_at,f.updated_at,s.last_gps,s.flag
  FROM fleet_oil_records f JOIN fleet_identity_state i ON i.id=1
@@ -127,10 +127,10 @@ export function attachOilOperations(app:Express,deps:Deps){
  const validImei=(req:Request,v:any)=>typeof v==='string'&&deps.access(req,v)&&deps.devices(req).some(d=>d.imei===v);
  app.get('/api/oil-operations/geofence-events',async(req,res)=>{
  const a=guard(req,res);if(!a)return;
- try{await init();const q=await pool!.query('SELECT id::text,fence_name,imei,event_type,gps_time,observed_at,speed_kmh FROM fleet_geofence_events WHERE company_id=$1 ORDER BY gps_time DESC,id DESC LIMIT 500',[a.companyId]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
+ try{await ensureOilOperationsTables();const q=await pool!.query('SELECT id::text,fence_name,imei,event_type,gps_time,observed_at,speed_kmh FROM fleet_geofence_events WHERE company_id=$1 ORDER BY gps_time DESC,id DESC LIMIT 500',[a.companyId]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
  });
  app.get('/api/oil-operations/signal-events',async(req,res)=>{
- const a=guard(req,res);if(!a)return;try{await init();const q=await pool!.query('SELECT id::text,imei,event_type,gps_time,observed_at,detail FROM fleet_oil_signal_events WHERE company_id=$1 ORDER BY gps_time DESC LIMIT 500',[a.companyId]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
+ const a=guard(req,res);if(!a)return;try{await ensureOilOperationsTables();const q=await pool!.query('SELECT id::text,imei,event_type,gps_time,observed_at,detail FROM fleet_oil_signal_events WHERE company_id=$1 ORDER BY gps_time DESC LIMIT 500',[a.companyId]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
  });
  // Optional AI: send only explicitly approved aggregate counts, never routes, names, IMEIs or coordinates.
  const aiLast=new Map<string,number>();
@@ -140,7 +140,7 @@ export function attachOilOperations(app:Express,deps:Deps){
  if(!process.env.OPENAI_API_KEY){res.status(503).json({error:'AI provider not configured'});return;}
  if(Date.now()-(aiLast.get(a.companyId)||0)<60000){res.sendStatus(429);return;}
  aiLast.set(a.companyId,Date.now());
- try{await init();const r=await pool!.query(`SELECT
+ try{await ensureOilOperationsTables();const r=await pool!.query(`SELECT
  count(*) FILTER(WHERE kind='fences' AND data->>'status'='active')::int AS active_sites,
  count(*) FILTER(WHERE kind='journeys' AND data->>'status'='active')::int AS active_journeys,
  count(*) FILTER(WHERE kind='journeys' AND data->>'status'='active' AND (data->>'eta')::timestamptz<now())::int AS overdue_journeys,
@@ -156,7 +156,7 @@ export function attachOilOperations(app:Express,deps:Deps){
  });
  app.get('/api/oil-operations/:kind',async(req,res)=>{
  const a=guard(req,res);if(!a)return;const k=String(req.params.kind);if(!kindOk(k)){res.sendStatus(404);return;}
- try{await init();const q=await pool!.query('SELECT id,data,created_at,updated_at FROM fleet_oil_records WHERE company_id=$1 AND kind=$2 ORDER BY updated_at DESC LIMIT 500',[a.companyId,k]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
+ try{await ensureOilOperationsTables();const q=await pool!.query('SELECT id,data,created_at,updated_at FROM fleet_oil_records WHERE company_id=$1 AND kind=$2 ORDER BY updated_at DESC LIMIT 500',[a.companyId,k]);res.setHeader('Cache-Control','no-store');res.json(q.rows)}catch{res.sendStatus(503)}
  });
  app.post('/api/oil-operations/:kind',async(req,res)=>{
  const a=guard(req,res);if(!a)return;const k=String(req.params.kind),v=req.body??{};if(!kindOk(k)){res.sendStatus(404);return;}
@@ -180,7 +180,7 @@ export function attachOilOperations(app:Express,deps:Deps){
  if(!validImei(req,v.imei)||!['fuel','maintenance','other','revenue'].includes(v.category)||!num(v.amount,0.001,1e9)||!date(v.date)||!str(v.description)){res.sendStatus(400);return;}
  data={imei:v.imei,category:v.category,amount:v.amount,date:v.date,description:v.description,status:'recorded'};
  }
- try{await init();const id=randomUUID();await pool!.query(`WITH s AS (INSERT INTO fleet_oil_records(id,company_id,kind,data) VALUES($1,$2,$3,$4::jsonb) RETURNING *) INSERT INTO fleet_oil_records_audit(company_id,record_id,actor,action,data) SELECT company_id,id,$5,'create',data FROM s`,[id,a.companyId,k,JSON.stringify(data),a.user]);res.status(201).json({id,data})}catch{res.sendStatus(503)}
+ try{await ensureOilOperationsTables();const id=randomUUID();await pool!.query(`WITH s AS (INSERT INTO fleet_oil_records(id,company_id,kind,data) VALUES($1,$2,$3,$4::jsonb) RETURNING *) INSERT INTO fleet_oil_records_audit(company_id,record_id,actor,action,data) SELECT company_id,id,$5,'create',data FROM s`,[id,a.companyId,k,JSON.stringify(data),a.user]);res.status(201).json({id,data})}catch{res.sendStatus(503)}
  });
  app.patch('/api/oil-operations/:kind/:id',async(req,res)=>{
  const a=guard(req,res);if(!a)return;const k=String(req.params.kind),id=String(req.params.id),status=req.body?.status;
@@ -188,6 +188,6 @@ export function attachOilOperations(app:Express,deps:Deps){
  const transitions:Record<string,Record<string,string[]>>={fences:{active:['archived']},'sos-config':{active:['archived']},journeys:{requested:['approved','cancelled'],approved:['active','cancelled'],active:['completed','cancelled']},incidents:{open:['acknowledged'],acknowledged:['closed']}};
  const allowed=Object.entries(transitions[k]||{}).filter(([,next])=>next.includes(status)).map(([prev])=>prev);
  if(!allowed.length){res.sendStatus(400);return;}
- try{await init();const q=await pool!.query(`WITH s AS (UPDATE fleet_oil_records SET data=data||jsonb_build_object('status',$4::text,'lastActionAt',now(),'lastActor',$6::text),updated_at=now() WHERE company_id=$1 AND kind=$2 AND id=$3::uuid AND data->>'status'=ANY($5::text[]) AND ($4::text<>'approved' OR data->>'inspected'='true') RETURNING *) INSERT INTO fleet_oil_records_audit(company_id,record_id,actor,action,data) SELECT company_id,id,$6,$4,data FROM s RETURNING record_id`,[a.companyId,k,id,status,allowed,a.user]);if(!q.rowCount){res.sendStatus(409);return;}res.json({success:true})}catch{res.sendStatus(503)}
+ try{await ensureOilOperationsTables();const q=await pool!.query(`WITH s AS (UPDATE fleet_oil_records SET data=data||jsonb_build_object('status',$4::text,'lastActionAt',now(),'lastActor',$6::text),updated_at=now() WHERE company_id=$1 AND kind=$2 AND id=$3::uuid AND data->>'status'=ANY($5::text[]) AND ($4::text<>'approved' OR data->>'inspected'='true') RETURNING *) INSERT INTO fleet_oil_records_audit(company_id,record_id,actor,action,data) SELECT company_id,id,$6,$4,data FROM s RETURNING record_id`,[a.companyId,k,id,status,allowed,a.user]);if(!q.rowCount){res.sendStatus(409);return;}res.json({success:true})}catch{res.sendStatus(503)}
  });
 }
