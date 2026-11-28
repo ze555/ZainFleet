@@ -1,3 +1,4 @@
+import { attachOilOperations } from './src/oilOperations.js';
 import net from 'node:net';
 import { initPostgres, persistAvlBatch, pool as postgresPool } from './src/db/postgres.js';
 import crypto from 'node:crypto';
@@ -938,6 +939,7 @@ app.get('/api/oil-safety/audit',async(req:Request,res:Response)=>{
  const actor=managerScope(req);if(!actor?.companyId){res.sendStatus(403);return;}
  try{await ensureOilSafetyTables();const result=await postgresPool!.query('SELECT actor,settings,created_at FROM fleet_oil_safety_audit WHERE company_id=$1 ORDER BY id DESC LIMIT 100',[actor.companyId]);res.setHeader('Cache-Control','no-store');res.json(result.rows);}catch{res.sendStatus(503);}
 });
+attachOilOperations(app,{manager:managerScope,access:fleetAccess,devices:visibleDevices});
 // Every vehicle endpoint is tenant-scoped, including diagnostics and destructive actions.
 app.use('/api',(req:Request,res:Response,next)=>{
  const who=sessionIdentity(req);if(!who){res.sendStatus(401);return;}
