@@ -19,6 +19,7 @@ export interface AvlRecord {
 }
 
 export interface DeviceInfo {
+  demo?: boolean; // Explicitly marked synthetic demonstration vehicle
   imei: string;
   name?: string;
   firstSeen: string;
