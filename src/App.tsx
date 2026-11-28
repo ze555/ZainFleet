@@ -396,7 +396,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
-      className={'zf-fleet-shell zf-reference-shell min-h-screen flex flex-col font-sans pb-16 lg:pb-0'+(role==='company_admin'?' zf-light-shell zf-daylight-shell':'')+(role==='company_admin'&&currentTab==='dashboard'&&!showCompanyVehicle?' zf-overview-page':'')}
+      className={'zf-fleet-shell zf-reference-shell min-h-screen flex flex-col font-sans pb-16 lg:pb-0 zf-light-shell zf-daylight-shell'+(role==='company_admin'&&currentTab==='dashboard'&&!showCompanyVehicle?' zf-overview-page':'')}
     >
       {/* Top Navbar */}
       <Navbar
@@ -445,7 +445,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
 
         <div className="zf-pixel-topbar">
           <div className="zf-pixel-brand"><Car size={46}/><strong>ZainFleet <em>AI</em></strong><small>إدارة وتتبع الأسطول الذكي</small></div>
-          {role==='company_admin'&&<h1 className="zf-daylight-title">{currentTab==='dashboard'?(showCompanyVehicle?'تفاصيل المركبة':'مراقبة الأسطول المباشرة'):({map:'التتبع المباشر',alerts:'التنبيهات والأعطال',geofence:'النطاقات الجغرافية', 'oil-operations':'العمليات النفطية','command-center':'غرفة القيادة المركزية','smart-fleet':'الصيانة الذكية',diagnostics:'التشخيص الفني',trips:'الرحلات','fleet-reports':'التقارير',users:'المستخدمون','access-control':'إدارة المستخدمين','vehicle-profiles':'إدارة المركبات',vehicle:'الحالة الفنية',sensors:'الإعدادات'} as Record<string,string>)[currentTab]||'ZainFleet AI'}</h1>}
+          {<h1 className="zf-daylight-title">{currentTab==='dashboard'?(role==='company_admin'?(showCompanyVehicle?'تفاصيل المركبة':'مراقبة الأسطول المباشرة'):'لوحة التحكم — '+roleLabel):({map:'التتبع المباشر',alerts:'التنبيهات والأعطال',geofence:'النطاقات الجغرافية', 'oil-operations':'العمليات النفطية','command-center':'غرفة القيادة المركزية','smart-fleet':'الصيانة الذكية',diagnostics:'التشخيص الفني',trips:'الرحلات','fleet-reports':'التقارير',users:'المستخدمون','access-control':'إدارة المستخدمين','vehicle-profiles':'إدارة المركبات',vehicle:'الحالة الفنية',sensors:'الإعدادات'} as Record<string,string>)[currentTab]||'ZainFleet AI'}</h1>}
           <nav aria-label="التنقل الرئيسي">{([['dashboard','الرئيسية','⌂'],['map','التتبع المباشر','◎'],['vehicle-profiles','المركبات','▣'],['alerts','التنبيهات','♧'],['smart-fleet','الصيانة الذكية','⚒'],['diagnostics','الأعطال','⚒'],['trips','الرحلات','▤'],['fleet-reports','تقارير PDF','▤'],['geofence','النطاق الجغرافي','◎'],['command-center','غرفة القيادة','▣'],['oil-operations','العمليات النفطية','◈'],['users','المستخدمون','♙'],['sensors','الإعدادات','⚙']] as const).filter(([tab])=>(tab==='geofence'||tab==='command-center'||tab==='oil-operations')?role==='company_admin':(tab!=='users'&&tab!=='vehicle-profiles')||role!=='user').map(([tab,label,icon])=><button type="button" key={tab} className={currentTab===tab?'active':''} onClick={()=>setCurrentTab(tab)}><b>{icon}</b><span>{label}</span>{tab==='alerts'&&unreadAlertsCount>0&&<i>{unreadAlertsCount}</i>}</button>)}</nav>
           <div className="zf-pixel-account"><button type="button" onClick={()=>setProfileOpen(true)} title="الملف الشخصي">{displayName||roleLabel}</button><button type="button" onClick={onLogout} title="تسجيل الخروج"><LogOut size={18}/></button></div>
         </div>
@@ -975,34 +975,43 @@ export const App: React.FC = () => {
     try { await fetch('/api/auth/logout', {method: 'POST', credentials: 'same-origin'}); }
     finally { setAuth('guest'); setPassword(''); }
   };
-  if (auth === 'checking') return <div className="zf-auth-loading" dir="rtl"><ShieldCheck size={35} /> جاري التحقق من الجلسة...</div>;
+  if (auth === 'checking') return <div className="zf-auth-loading zf-daylight-loading" dir="rtl"><ShieldCheck size={35} /> جاري التحقق من الجلسة...</div>;
   if (auth === 'logged-in') return <DashboardApp onLogout={logout} role={account.role} displayName={account.displayName} />;
   return (
-    <main className="zf-mobile-login zf-zain-login" dir="rtl">
-      <div className="zf-zain-scene" aria-hidden="true">
-        <div className="zf-zain-worldmap" />
-        <div className="zf-zain-route"><span className="zf-zain-pin zf-zain-pin-a">●</span><span className="zf-zain-pin zf-zain-pin-b">●</span></div>
-        <div className="zf-zain-skyline" />
-        <div className="zf-zain-road" />
-        <div className="zf-zain-car"><Car size={126} strokeWidth={1.1}/></div>
-        <div className="zf-zain-satellite">✦</div>
-      </div>
-      <div className="zf-zain-login-layout">
-        <header className="zf-zain-brand">
-          <div className="zf-zain-brand-line"><span className="zf-zain-brand-pin"><Car size={36}/></span><strong>زين</strong></div>
-          <p>نظام تتبع وإدارة المركبات</p>
-        </header>
-        <section className="zf-zain-login-panel">
-          <div className="zf-zain-user-icon"><ShieldCheck size={30}/></div>
-          <h1>تسجيل الدخول</h1>
+    <main className="zf-daylight-login" dir="rtl">
+      <div className="zf-login-new-shell">
+        <section className="zf-login-new-showcase" aria-label="تعريف بالمنظومة">
+          <div className="zf-login-new-brand" dir="ltr"><span><Route size={32}/></span><strong>ZainFleet <em>AI</em></strong></div>
+          <div className="zf-login-new-intro"><span className="zf-login-new-eyebrow">SMART FLEET MANAGEMENT</span><h2>أسطولك أمامك.<br/><em>إدارة أذكى، ورؤية أوضح.</em></h2><p>منصة موحدة لتتبع المركبات وإدارة العمليات والصيانة والسلامة التشغيلية.</p></div>
+          <div className="zf-login-new-illustration" aria-hidden="true">
+            <div className="zf-login-new-preview-head"><span><MapPin size={18}/> مراقبة الأسطول</span><small>معاينة توضيحية</small></div>
+            <svg viewBox="0 0 600 290" role="presentation" className="zf-login-new-map">
+              <rect width="600" height="290" fill="#e5edf4"/>
+              <path d="M0 0H600V60L527 77 435 44 359 87 263 65 167 102 80 64 0 92Z" fill="#9dd8fa"/>
+              <path d="M40 128 133 111 196 167 137 230 65 207ZM410 132 506 114 558 190 478 239 415 197Z" fill="#d3e9d9"/>
+              {Array.from({length:10},(_,i)=><path key={'v'+i} d={'M'+(i*67-70)+' 56L'+(i*67+85)+' 290'} stroke="#fff" strokeWidth="7" fill="none"/>)}
+              {Array.from({length:7},(_,i)=><path key={'h'+i} d={'M0 '+(i*45+80)+'L600 '+(i*45+14)} stroke="#fff" strokeWidth="5" fill="none"/>)}
+              <path d="M-15 232Q150 198 233 152T410 133 615 82M95 290Q179 185 273 155T475 48" stroke="#f9faff" strokeWidth="14" fill="none"/>
+              <path d="M-15 232Q150 198 233 152T410 133 615 82" stroke="#6eadee" strokeWidth="4" fill="none"/>
+              <path d="M115 209Q202 185 273 155T420 128" stroke="#0879e5" strokeWidth="4" strokeDasharray="8 5" fill="none"/>
+              {[[115,209,'#0d9950'],[273,155,'#0879e5'],[420,128,'#e2a018']].map(([x,y,c],i)=><g key={i} transform={'translate('+x+' '+y+')'}><circle r="20" fill={String(c)} opacity=".16"/><rect x="-13" y="-13" width="26" height="26" rx="9" fill={String(c)} stroke="white" strokeWidth="2"/><path d="M-7 0-4-5H4L7 0V5H-7ZM-5 5V8M5 5V8" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round"/></g>)}
+            </svg>
+            <div className="zf-login-new-preview-foot"><span><Radio size={15}/> التتبع</span><span><Gauge size={15}/> الأداء</span><span><ShieldCheck size={15}/> السلامة</span></div>
+          </div>
+          <div className="zf-login-new-benefits"><span><MapPin size={20}/> متابعة المركبات</span><span><Activity size={20}/> مؤشرات التشغيل</span><span><ShieldCheck size={20}/> إدارة الصلاحيات</span></div>
+        </section>
+        <section className="zf-login-new-card">
+          <div className="zf-login-new-card-top"><span><ShieldCheck size={26}/></span><small>بوابة الدخول للمنظومة</small></div>
+          <h1>مرحباً بعودتك</h1>
+          <p className="zf-login-new-subtitle">سجّل الدخول للوصول إلى لوحة التحكم الخاصة بك.</p>
           <form onSubmit={login} className="zf-zain-form">
-            <div className="zf-zain-field"><input aria-label="البريد الإلكتروني أو اسم المستخدم" id="zf-user" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required placeholder="البريد الإلكتروني" /><span><Bell size={23}/></span></div>
-            <div className="zf-zain-field"><input aria-label="كلمة المرور" id="zf-password" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required placeholder="كلمة المرور" /><button type="button" aria-label={showPassword?'إخفاء كلمة المرور':'إظهار كلمة المرور'} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={24}/>:<Eye size={24}/>}</button><span><LockKeyhole size={23}/></span></div>
-            <div className="zf-zain-options"><label><input type="checkbox" defaultChecked /> تذكرني</label><span title="تواصل مع مدير النظام لإعادة تعيين كلمة المرور">نسيت كلمة المرور؟</span></div>
+            <label className="zf-login-new-label" htmlFor="zf-user">البريد الإلكتروني أو اسم المستخدم</label><div className="zf-zain-field"><input aria-label="البريد الإلكتروني أو اسم المستخدم" id="zf-user" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required placeholder="أدخل اسم المستخدم أو البريد الإلكتروني" /><span><Users size={21}/></span></div>
+            <label className="zf-login-new-label" htmlFor="zf-password">كلمة المرور</label><div className="zf-zain-field"><input aria-label="كلمة المرور" id="zf-password" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required placeholder="كلمة المرور" /><button type="button" aria-label={showPassword?'إخفاء كلمة المرور':'إظهار كلمة المرور'} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={24}/>:<Eye size={24}/>}</button><span><LockKeyhole size={23}/></span></div>
+            <div className="zf-zain-options"><span>نسيت كلمة المرور؟ تواصل مع مدير النظام.</span></div>
             {error && <p role="alert" className="zf-mobile-login-error">{error}</p>}
-            <button type="submit" className="zf-zain-submit" disabled={busy}><LogIn size={23}/>{busy?'جارٍ تسجيل الدخول...':'دخول'}</button>
+            <button type="submit" className="zf-zain-submit" disabled={busy}><LogIn size={23}/>{busy?'جارٍ تسجيل الدخول...':'تسجيل الدخول'}</button>
           </form>
-          <div className="zf-zain-features"><span><Radio size={24}/> تتبع مباشر</span><span><Settings size={24}/> تقارير وإحصائيات</span><span><Car size={24}/> إدارة الأسطول</span></div>
+          <div className="zf-login-new-security"><LockKeyhole size={15}/> الدخول حسب الصلاحيات المخصصة لحسابك</div>
         </section>
       </div>
     </main>
