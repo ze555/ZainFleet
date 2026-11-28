@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Building2,Users,UserPlus,RefreshCw,Car,Phone,Mail,Truck,CheckCircle2,Sparkles} from 'lucide-react';
+import {Building2,Users,UserPlus,RefreshCw,Car,Phone,Mail,Truck,CheckCircle2,Sparkles,FileText,UserRound,LockKeyhole,Eye,EyeOff} from 'lucide-react';
 type Company={id:string;name:string;enabled:boolean;sector?:'rental'|'logistics'|'school'|'general'};
 type Device={imei:string;name?:string};
 type ManagedUser={username:string;displayName:string;devices:string[];enabled:boolean;role:'company_admin'|'user';companyId:string|null;phone?:string;email?:string;vehicleType?:string;plateNumber?:string;chassisNumber?:string;driverName?:string;demo?:boolean};
@@ -12,6 +12,7 @@ export const UsersManagement:React.FC=()=>{
  const [username,setUsername]=useState('');
  const [displayName,setDisplayName]=useState('');
  const [password,setPassword]=useState('');
+ const [showPassword,setShowPassword]=useState(false);
  const [phone,setPhone]=useState('');
  const [email,setEmail]=useState('');
  const [vehicleType,setVehicleType]=useState('');
@@ -75,17 +76,17 @@ export const UsersManagement:React.FC=()=>{
  const actualCompany=isAdmin?(role==='user'?'':companyId):data?.companyId||'';
  const available=(data?.devices||[]).filter(d=>isAdmin ? (actualCompany ? assignments[d.imei]===actualCompany : !assignments[d.imei]) : true);
  const visibleUsers=(data?.users||[]).filter(u=>(u.displayName+' '+u.username+' '+(u.phone||'')).toLowerCase().includes(search.toLowerCase()));
- return <section dir="rtl" className="max-w-7xl mx-auto space-y-6 pb-16 text-white">
-  <div className="rounded-[2rem] bg-gradient-to-br from-[#073b66] via-[#071b35] to-[#0a1428] p-7 sm:p-9 border border-cyan-500/30 shadow-2xl shadow-cyan-950/40 flex justify-between gap-3">
+ return <section dir="rtl" className="zf-users-premium max-w-7xl mx-auto space-y-4 pb-16">
+  <div className="zf-users-hero">
    <div><h2 className="text-2xl font-black flex items-center gap-3"><Sparkles className="text-cyan-300"/>{isAdmin?'مركز القيادة وإدارة الأسطول':'بوابة إدارة أسطول الشركة'}</h2><p className="text-sm text-slate-300 mt-2">{isAdmin?'المدير العام — إدارة جميع الشركات والصلاحيات':'مدير الشركة — إدارة مستخدمي شركتك وسياراتها فقط'}</p></div>
    <button onClick={()=>void reload()} className="bg-blue-600 rounded-xl px-3 self-center" title="تحديث"><RefreshCw/></button>
   </div>
-  <button type="button" disabled={!data} onClick={printUsers} className="rounded-xl bg-blue-700 px-5 py-3 font-bold">تقرير المستخدمين / حفظ PDF</button>
+  <button type="button" disabled={!data} onClick={printUsers} className="zf-users-pdf"><FileText size={22}/> تقرير المستخدمين / حفظ PDF</button>
   {message&&<div role="status" className="rounded-xl bg-slate-800 border border-sky-700 p-3">{message}</div>}
-  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-   <div className="p-4 rounded-2xl bg-[#0a2038] border border-sky-800"><Building2 className="text-cyan-400"/><b className="block text-3xl mt-2">{data?.companies.length||0}</b><small>الشركات المتاحة</small></div>
-   <div className="p-4 rounded-2xl bg-[#0a2038] border border-sky-800"><Users className="text-cyan-400"/><b className="block text-3xl mt-2">{data?.users.length||0}</b><small>المستخدمون</small></div>
-   <div className="p-4 rounded-2xl bg-[#0a2038] border border-sky-800"><Car className="text-cyan-400"/><b className="block text-3xl mt-2">{data?.devices.length||0}</b><small>السيارات المسموحة</small></div>
+  <div className="zf-users-statgrid">
+   <div className="zf-users-stat"><span className="zf-users-stat-icon"><Building2/></span><div><strong>الشركات المتاحة</strong><small>الشركات التي يمكنك إدارتها</small></div><b>{data?.companies.length??'—'}</b></div>
+   <div className="zf-users-stat"><span className="zf-users-stat-icon"><Users/></span><div><strong>المستخدمون</strong><small>إجمالي المستخدمين</small></div><b>{data?.users.length??'—'}</b></div>
+   <div className="zf-users-stat"><span className="zf-users-stat-icon"><Car/></span><div><strong>السيارات المسموحة</strong><small>الأجهزة المصرح بها</small></div><b>{data?.devices.length??'—'}</b></div>
   </div>
   {isAdmin&&<div className="space-y-4">
     <nav className="grid grid-cols-2 md:grid-cols-4 gap-3" aria-label="أقسام إدارة النظام">
@@ -112,15 +113,15 @@ export const UsersManagement:React.FC=()=>{
    <div className="bg-[#0a2038] rounded-2xl p-5 border border-sky-800 space-y-3"><h3 className="font-bold flex gap-2"><Car className="text-cyan-300"/>توزيع IMEI — للمدير العام فقط</h3><p className="text-xs text-slate-400">تخصيص الأجهزة حصرًا للمدير العام، مع تأكيد كل عملية.</p><div className="max-h-56 overflow-y-auto space-y-2">{data?.devices.map(d=><label key={d.imei} className="flex justify-between gap-2 items-center bg-slate-900 p-2 rounded-xl"><span className="text-xs">{d.name||d.imei}</span><select value={assignments[d.imei]||''} onChange={e=>void assign(d.imei,e.target.value)} className="rounded-lg bg-slate-800 border border-sky-700 p-2 text-xs"><option value="">غير مخصصة</option>{data.companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>)}</div></div>
   </div>}
   <div className="grid gap-4 lg:grid-cols-2">
-   <form onSubmit={create} className="bg-[#0a2038] rounded-2xl p-5 border border-sky-800 space-y-3">
+   <form onSubmit={create} className="zf-users-form rounded-2xl p-5 border space-y-3">
     <h3 className="font-bold flex items-center gap-2 text-lg"><UserPlus className="text-cyan-300"/>{isAdmin?'إنشاء حساب جديد':'إضافة سائق إلى شركتك'}</h3>
     {isAdmin&&<><label className="block text-xs">الشركة (لمدير الشركة فقط)</label><select disabled={role==='user'} required={role==='company_admin'} value={companyId} onChange={e=>{setCompanyId(e.target.value);setSelected([]);}} className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700">{data?.companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><label className="block text-xs">نوع الحساب</label><select value={role} onChange={e=>(setRole(e.target.value as 'company_admin'|'user'),setSelected([]))} className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"><option value="company_admin">مدير شركة</option><option value="user">فرد مستقل — يتبعه المدير العام</option></select></>}
-    <input required minLength={3} maxLength={40} pattern="[a-zA-Z0-9_.-]{3,40}" placeholder="اسم الدخول" value={username} onChange={e=>setUsername(e.target.value)} className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"/>
-    <input required maxLength={100} placeholder="الاسم الكامل" value={displayName} onChange={e=>setDisplayName(e.target.value)} className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"/>
-    <input type="password" required minLength={10} placeholder="كلمة المرور (10 أحرف على الأقل)" value={password} onChange={e=>setPassword(e.target.value)} className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"/>
+    <label className="zf-users-field"><span><UserRound size={17}/> اسم الدخول</span><input required minLength={3} maxLength={40} pattern="[a-zA-Z0-9_.-]{3,40}" placeholder="أدخل اسم الدخول" value={username} onChange={e=>setUsername(e.target.value)} autoComplete="off"/></label>
+    <label className="zf-users-field"><span><Users size={17}/> الاسم الكامل</span><input required maxLength={100} placeholder="أدخل الاسم الكامل" value={displayName} onChange={e=>setDisplayName(e.target.value)}/></label>
+    <label className="zf-users-field"><span><LockKeyhole size={17}/> كلمة المرور (10 أحرف على الأقل)</span><div className="zf-users-password"><input type={showPassword?"text":"password"} autoComplete="new-password" required minLength={10} placeholder="أدخل كلمة المرور" value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" aria-label={showPassword?"إخفاء كلمة المرور":"إظهار كلمة المرور"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>
     {<div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><label>رقم الهيكل<input maxLength={50} value={chassisNumber} onChange={e=>setChassisNumber(e.target.value)} className="w-full rounded-xl bg-slate-900 p-3 border border-sky-700"/></label><label>اسم السائق<input maxLength={100} value={driverName} onChange={e=>setDriverName(e.target.value)} className="w-full rounded-xl bg-slate-900 p-3 border border-sky-700"/></label><label className="text-xs text-slate-300 flex flex-col gap-2"><span className="flex gap-2 items-center"><Phone size={15}/>رقم الهاتف</span><input type="tel" maxLength={35} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="09xxxxxxxx" className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"/></label><label className="text-xs text-slate-300 flex flex-col gap-2"><span className="flex gap-2 items-center"><Mail size={15}/>البريد الإلكتروني</span><input type="email" maxLength={150} value={email} onChange={e=>setEmail(e.target.value)} placeholder="driver@example.com" className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"/></label><label className="text-xs text-slate-300 flex flex-col gap-2 sm:col-span-2"><span className="flex gap-2 items-center"><Truck size={15}/>نوع السيارة</span><input maxLength={100} value={vehicleType} onChange={e=>setVehicleType(e.target.value)} placeholder="سوناتا / شاحنة / حافلة" className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"/></label><label className="text-xs text-slate-300 flex flex-col gap-2 sm:col-span-2"><span>رقم لوحة السيارة</span><input maxLength={40} value={plateNumber} onChange={e=>setPlateNumber(e.target.value)} placeholder="رقم لوحة المركبة" className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"/></label></div>}
     <fieldset><legend className="text-xs mb-2">اختر أجهزة IMEI التابعة لهذه الشركة</legend><div className="max-h-48 overflow-auto space-y-2">{available.map(d=><label key={d.imei} className="flex gap-2 p-2 rounded-lg bg-slate-900 text-xs"><input type="checkbox" checked={selected.includes(d.imei)} onChange={e=>setSelected(v=>e.target.checked?[...v,d.imei]:v.filter(i=>i!==d.imei))}/>{d.name||d.imei}</label>)}</div></fieldset>
-    <button disabled={saving||(isAdmin&&role==='company_admin'&&!actualCompany)} className="w-full rounded-xl bg-gradient-to-l from-cyan-500 to-blue-700 hover:from-cyan-400 hover:to-blue-600 disabled:opacity-50 p-3.5 font-bold shadow-lg flex items-center justify-center gap-2"><CheckCircle2 size={18}/>{saving?'جارٍ الحفظ...':isAdmin?'تأكيد وحفظ الحساب':'تأكيد وإضافة السائق'}</button>
+    <button disabled={saving||(isAdmin&&role==='company_admin'&&!actualCompany)} className="w-full rounded-xl bg-gradient-to-l from-cyan-500 to-blue-700 hover:from-cyan-400 hover:to-blue-600 disabled:opacity-50 p-3.5 font-bold shadow-lg flex items-center justify-center gap-2"><CheckCircle2 size={18}/>{saving?'جارٍ الحفظ...':isAdmin?'تأكيد وحفظ الحساب':'حفظ المستخدم'}</button><button type="button" className="zf-users-reset" disabled={saving} onClick={()=>{setUsername('');setDisplayName('');setPassword('');setShowPassword(false);setPhone('');setEmail('');setVehicleType('');setChassisNumber('');setDriverName('');setPlateNumber('');setSelected([])}}><RefreshCw size={17}/> إعادة تعيين النموذج</button>
    </form>
    <div className="bg-[#0a2038] rounded-2xl p-5 border border-sky-800 space-y-3"><h3 className="font-bold flex gap-2"><Users className="text-cyan-300"/>{isAdmin?'الحسابات والمديرون':'السائقون وأجهزتهم'}</h3><input aria-label="بحث عن مستخدم" value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث بالاسم أو الهاتف أو اسم الدخول..." className="w-full bg-slate-900 p-3 rounded-xl border border-sky-700"/>
     {visibleUsers.map(user=><article key={user.username} className="rounded-xl p-3 bg-slate-900 border border-sky-800 space-y-2">
