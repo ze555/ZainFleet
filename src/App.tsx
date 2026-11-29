@@ -1,3 +1,4 @@
+import { NotificationDemo } from './components/NotificationDemo.tsx';
 import { fleetVehicleArt } from './utils/fleetVehicleArt.ts';
 import { OilOperations } from './components/OilOperations.tsx';
 import L from 'leaflet';
@@ -224,6 +225,16 @@ function CompanyVehicleDetail({device,onBack}:{device:DeviceInfo;onBack:()=>void
 const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin'|'employee'|'user'; displayName: string}> = ({onLogout,role,displayName}) => {
   const [showCompanyVehicle,setShowCompanyVehicle]=useState(false);
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
+  useEffect(()=>{
+    if(new URLSearchParams(window.location.search).get('notifications')==='1'){
+      setCurrentTab('alerts');const url=new URL(window.location.href);url.searchParams.delete('notifications');window.history.replaceState(null,'',url.href);
+    }
+    if(!('serviceWorker' in navigator))return;
+    const receive=(e:MessageEvent)=>{if(e.data?.type==='ZF_OPEN_NOTIFICATIONS')setCurrentTab('alerts')};
+    navigator.serviceWorker.addEventListener('message',receive);
+    return()=>navigator.serviceWorker.removeEventListener('message',receive);
+  },[]);
+
   const [profileOpen,setProfileOpen]=useState(false);
   const roleLabel = role==='admin'?'المدير العام':role==='company_admin'?'مدير الشركة':role==='employee'?'موظف الشركة':'مستخدم عادي';
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
@@ -617,6 +628,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
         {/* View 5: Vehicle Alerts & Warnings matching Screen 7 in Mockup */}
         {currentTab === 'alerts' && (
           <>
+            <NotificationDemo/>
             <section dir="rtl" className="zf-fault-center"><header className="zf-users-hero zf-fault-hero"><div><h2><AlertTriangle size={25}/> إشعارات أعطال الأسطول ({fleetFaults.length})</h2><p>سجلات الأعطال المتاحة، تشمل التاريخية وليست بالضرورة نشطة الآن. تحديث كل 10 ثوانٍ.</p></div></header><div className="zf-fault-filters">{[['all','الكل'],['critical','حرج'],['warning','تحذير'],['other','معلومات']].map(([id,label])=><button type="button" key={id} className={'zf-fault-filter '+id+(faultFilter===id?' selected':'')} onClick={()=>setFaultFilter(id)}>{label} ({fleetFaults.filter(f=>id==='all'||(id==='other'?!['critical','warning'].includes(f.severity||''):f.severity===id)).length})</button>)}</div><label className="zf-fault-search"><Search size={18}/><input type="search" placeholder="بحث بالمركبة أو رمز العطل" value={faultSearch} onChange={e=>setFaultSearch(e.target.value)}/></label>{!fleetFaults.length&&<p>لا توجد سجلات أعطال مستلمة حالياً</p>}{fleetFaults.slice().sort((a,b)=>Number(b.severity==='critical')-Number(a.severity==='critical')).filter(f=>(faultFilter==='all'||(faultFilter==='other'?!['critical','warning'].includes(f.severity||''):f.severity===faultFilter))&&[devices.find(d=>d.imei===f.imei)?.name,f.imei,f.code,f.description].join(' ').toLowerCase().includes(faultSearch.trim().toLowerCase())).map(f=>{const tone=f.severity==='critical'?'critical':f.severity==='warning'?'warning':'other';return <button key={f.imei+':'+f.id} className={'zf-fault-card '+tone} onClick={()=>{setSelectedImei(f.imei);setShowCompanyVehicle(true);setCurrentTab('dashboard')}}><div className="zf-fault-content"><strong>{devices.find(d=>d.imei===f.imei)?.name||f.imei} — {f.code||'عطل'}</strong><p>{f.description}</p><small>سجل في: {f.observed_at?new Date(f.observed_at).toLocaleString('ar-LY'):'—'}</small></div><div className="zf-fault-symbol">{f.code==='P0217'?<Thermometer size={26}/>:f.code==='P0087'?<Fuel size={26}/>:<AlertTriangle size={26}/>}<span>{tone==='critical'?'حرج':tone==='warning'?'تحذير':'معلومات'}</span></div></button>})}</section>
             {selectedDevice ? (
               <AlertsView
@@ -632,7 +644,7 @@ const DashboardApp: React.FC<{onLogout: () => void; role: 'admin'|'company_admin
 
         {/* View 6: Detailed CAN Sensors Diagnostic Table matching Screen 6 in Mockup */}
         {currentTab === 'sensors' && (
-          <CanSensorsLog telemetry={telemetry} lang={lang} />
+          <><NotificationDemo/><CanSensorsLog telemetry={telemetry} lang={lang} /></>
         )}
 
         {/* View 7: FMB140 Packet & CAN/OBD Diagnostics & Log Downloader */}
