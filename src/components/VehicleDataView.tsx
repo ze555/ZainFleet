@@ -80,21 +80,21 @@ export const VehicleDataView: React.FC<VehicleDataViewProps> = ({
 
   return (
     <div className="space-y-4 max-w-4xl mx-auto pb-12">
-      <section className="rounded-3xl border border-cyan-400/30 bg-[#08213e] p-4 text-white shadow-xl" dir={isAr ? 'rtl' : 'ltr'}>
+      <section className="zf-live-telemetry rounded-3xl border border-blue-200 bg-blue-50 p-4 text-slate-900 shadow-sm" dir={isAr ? 'rtl' : 'ltr'}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="font-black">{isAr ? 'المراقبة الحية — البيانات المستلمة من FMB140' : 'Live FMB140 telemetry'}</h2>
-            <p className="text-xs text-cyan-200">{isAr ? 'آخر استلام' : 'Last received'}: {todayDate}</p></div>
-          <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${canIds.length ? 'bg-emerald-400/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>
+            <p className="text-xs text-blue-700">{isAr ? 'آخر استلام' : 'Last received'}: {todayDate}</p></div>
+          <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${canIds.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
             {canIds.length ? `${canIds.length} CAN/OBD` : (isAr ? 'CAN لم يصل بعد' : 'CAN not received')}
           </span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-slate-300">{isAr ? 'سرعة GPS' : 'GPS speed'}</p><b className="text-2xl">{record.speed}</b><span className="text-xs"> km/h</span></div>
-          <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-slate-300">{isAr ? 'السويتش' : 'Ignition'}</p><b className="text-2xl">{activeIds.has(239) ? (metrics.ignition.isOn ? 'ON' : 'OFF') : '—'}</b></div>
-          <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-slate-300">{isAr ? 'جهد السيارة' : 'Vehicle power'}</p><b className="text-2xl">{metrics.electrical.vehicleVoltageV ?? '—'}</b><span className="text-xs"> V</span></div>
-          <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-slate-300">{isAr ? 'عداد المتعقب' : 'Tracker odometer'}</p><b className="text-2xl">{activeIds.has(16) ? metrics.odometer.totalKm ?? '—' : '—'}</b><span className="text-xs"> km</span></div>
+          <div className="zf-readable-metric rounded-xl border border-blue-100 bg-white p-3"><p className="text-xs text-slate-600">{isAr ? 'سرعة GPS' : 'GPS speed'}</p><b className="text-2xl">{record.speed}</b><span className="text-xs"> km/h</span></div>
+          <div className="zf-readable-metric rounded-xl border border-blue-100 bg-white p-3"><p className="text-xs text-slate-600">{isAr ? 'السويتش' : 'Ignition'}</p><b className="text-2xl">{activeIds.has(239) ? (metrics.ignition.isOn ? 'ON' : 'OFF') : '—'}</b></div>
+          <div className="zf-readable-metric rounded-xl border border-blue-100 bg-white p-3"><p className="text-xs text-slate-600">{isAr ? 'جهد السيارة' : 'Vehicle power'}</p><b className="text-2xl">{metrics.electrical.vehicleVoltageV ?? '—'}</b><span className="text-xs"> V</span></div>
+          <div className="zf-readable-metric rounded-xl border border-blue-100 bg-white p-3"><p className="text-xs text-slate-600">{isAr ? 'عداد المتعقب' : 'Tracker odometer'}</p><b className="text-2xl">{activeIds.has(16) ? metrics.odometer.totalKm ?? '—' : '—'}</b><span className="text-xs"> km</span></div>
         </div>
-        {canIds.length === 0 && <p className="mt-3 text-xs leading-7 text-amber-200">{isAr
+        {canIds.length === 0 && <p className="mt-3 text-xs leading-7 text-amber-800">{isAr
           ? 'الاتصال وGPS يعملان، لكن لا توجد في الحزمة الحالية بيانات مؤكدة لـ RPM أو الوقود أو الحرارة. لا تُعرض قيم افتراضية مكان البيانات المفقودة.'
           : 'TCP/GPS are working, but no confirmed RPM, fuel or temperature CAN values are present in this packet.'}</p>}
       </section>
