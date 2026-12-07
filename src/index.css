@@ -1577,3 +1577,32 @@
 .zf-fault-symbol{flex:0 0 70px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 5px;background:var(--fault-tint);color:var(--fault-tone);border-radius:12px}
 .zf-fault-symbol span{font-size:11px;font-weight:700;color:#fff;background:var(--fault-tone);border-radius:7px;padding:3px 9px}
 @media(max-width:650px){.zf-users-statgrid{grid-template-columns:1fr;gap:9px}.zf-daylight-shell .zf-ref-workspace .zf-users-stat{min-height:76px;padding:11px}.zf-daylight-shell .zf-ref-workspace .zf-users-hero{padding:18px;min-height:138px;border-radius:18px}.zf-daylight-shell .zf-ref-workspace .zf-users-pdf{width:100%}.zf-daylight-shell .zf-ref-workspace .zf-users-form{padding:15px}.zf-daylight-shell .zf-ref-workspace .zf-users-form>h3{margin:-15px -15px 15px;padding:15px}.zf-daylight-shell .zf-ref-workspace .zf-fault-card{padding:11px;gap:9px}.zf-fault-symbol{flex-basis:58px}.zf-daylight-shell .zf-ref-workspace .zf-fault-content strong{font-size:14px}.zf-daylight-shell .zf-ref-workspace .zf-fault-content p{font-size:13px}.zf-daylight-shell .zf-ref-workspace .zf-fault-filter{font-size:11px;padding:8px 3px}}
+
+
+/* Target only the daily GPS route and live FMB140 summary; retain map and telemetry logic. */
+.zf-daylight-shell .zf-ref-workspace :is(.zf-today-route,.zf-live-telemetry){
+ background:linear-gradient(145deg,#f1f8ff 0%,#e1f0ff 100%)!important;
+ color:#142e50!important;border:1px solid #c6def5!important;
+ box-shadow:0 4px 16px #32577d14!important;
+}
+.zf-daylight-shell .zf-ref-workspace :is(.zf-today-route,.zf-live-telemetry) h2{
+ color:#142e50!important;text-shadow:none!important;font-size:1rem;line-height:1.6;
+}
+.zf-daylight-shell .zf-ref-workspace :is(.zf-today-route,.zf-live-telemetry) .zf-readable-metric{
+ background:#fff!important;color:#344e69!important;border:1px solid #d4e4f4!important;
+ box-shadow:0 2px 8px #32577d0b!important;min-width:0;
+}
+.zf-daylight-shell .zf-ref-workspace :is(.zf-today-route,.zf-live-telemetry) .zf-readable-metric b{
+ color:#075fb6!important;text-shadow:none!important;font-variant-numeric:tabular-nums;
+}
+.zf-daylight-shell .zf-ref-workspace :is(.zf-today-route,.zf-live-telemetry) :is(.text-blue-700,.text-slate-600){
+ color:#345b7f!important;text-shadow:none!important;
+}
+.zf-daylight-shell .zf-ref-workspace .zf-live-telemetry .bg-emerald-100{background:#d1fae5!important;color:#065f46!important}
+.zf-daylight-shell .zf-ref-workspace .zf-live-telemetry .bg-amber-100{background:#fef3c7!important;color:#92400e!important}
+.zf-daylight-shell .zf-ref-workspace .zf-today-route .bg-blue-100{background:#d7eaff!important;color:#155b9c!important}
+.zf-daylight-shell .zf-ref-workspace :is(.zf-today-route,.zf-live-telemetry) .text-amber-800{color:#92400e!important}
+@media(max-width:480px){
+ .zf-daylight-shell .zf-ref-workspace .zf-today-route .zf-readable-metric{padding:10px 5px;font-size:11px;overflow-wrap:anywhere}
+ .zf-daylight-shell .zf-ref-workspace .zf-live-telemetry .zf-readable-metric{padding:12px 10px}
+}
