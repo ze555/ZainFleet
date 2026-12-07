@@ -77,20 +77,20 @@ export const TodayGpsRoute: React.FC<Props> = ({imei,lang}) => {
     if(latlngs.length>1)m.fitBounds(L.latLngBounds(latlngs),{padding:[25,25],maxZoom:16});
     else m.setView(latlngs[0],16);
   },[points,ar]);
-  return <section dir={ar?'rtl':'ltr'} className="mb-5 overflow-hidden rounded-3xl border border-cyan-400/30 bg-[#09233d] p-4 text-white shadow-lg">
+  return <section dir={ar?'rtl':'ltr'} className="zf-today-route mb-5 overflow-hidden rounded-3xl border border-blue-200 bg-blue-50 p-4 text-slate-900 shadow-sm">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-base font-black">{ar?'مسار تنقل المركبة اليوم':'Today’s vehicle GPS route'}</h2>
-        <p className="text-xs text-cyan-200">{ar?'المسار من نقاط GPS المستلمة فعلياً • بتوقيت ليبيا':'Actual recorded GPS fixes • Libya time'}</p></div>
-      <span className="rounded-xl bg-cyan-400/10 px-3 py-2 text-xs text-cyan-200">{ar?'آخر تحديث':'Updated'}: {updated||'—'}</span>
+        <p className="text-xs text-blue-700">{ar?'المسار من نقاط GPS المستلمة فعلياً • بتوقيت ليبيا':'Actual recorded GPS fixes • Libya time'}</p></div>
+      <span className="rounded-xl bg-blue-100 px-3 py-2 text-xs text-blue-700">{ar?'آخر تحديث':'Updated'}: {updated||'—'}</span>
     </div>
     <div className="mb-4 grid grid-cols-3 gap-2 text-center text-xs">
-      <div className="rounded-xl bg-white/10 p-3"><b className="block text-lg">{points.length}</b>{ar?'نقطة GPS':'GPS fixes'}</div>
-      <div className="rounded-xl bg-white/10 p-3"><b className="block text-lg">{summary.maxSpeed}</b>{ar?'أقصى سرعة كم/س':'Max km/h'}</div>
-      <div className="rounded-xl bg-white/10 p-3"><b className="block text-lg">{summary.distance === null?'—':summary.distance.toFixed(2)}</b>{ar?'فرق عداد الجهاز كم':'Tracker odometer Δ km'}</div>
+      <div className="zf-readable-metric rounded-xl border border-blue-100 bg-white p-3"><b className="block text-lg">{points.length}</b>{ar?'نقطة GPS':'GPS fixes'}</div>
+      <div className="zf-readable-metric rounded-xl border border-blue-100 bg-white p-3"><b className="block text-lg">{summary.maxSpeed}</b>{ar?'أقصى سرعة كم/س':'Max km/h'}</div>
+      <div className="zf-readable-metric rounded-xl border border-blue-100 bg-white p-3"><b className="block text-lg">{summary.distance === null?'—':summary.distance.toFixed(2)}</b>{ar?'فرق عداد الجهاز كم':'Tracker odometer Δ km'}</div>
     </div>
-    <div ref={canvas} style={{height:390,width:'100%'}} className="z-0 overflow-hidden rounded-xl bg-slate-900" />
-    {error&&<p className="mt-3 text-sm text-amber-300">{error}</p>}
-    {!points.length&&!error&&<p className="mt-3 text-sm text-amber-200">{ar?'لا توجد نقاط مسجلة لليوم في سجل هذا السيرفر. قد تضيع سجلات Railway عند إعادة النشر دون Volume.':'No stored fixes today. Railway storage may reset without a volume.'}</p>}
-    <p className="mt-2 text-[11px] text-slate-400">{ar?'الخط يُوصل النقاط المسجلة فقط؛ ولا يخمّن الطريق عند وجود فجوة تتجاوز 15 دقيقة.':'Connects recorded positions only; gaps longer than 15 minutes are not interpolated.'}</p>
+    <div ref={canvas} style={{height:390,width:'100%'}} className="z-0 overflow-hidden rounded-xl bg-slate-100" />
+    {error&&<p className="mt-3 text-sm text-amber-800">{error}</p>}
+    {!points.length&&!error&&<p className="mt-3 text-sm text-amber-800">{ar?'لا توجد نقاط مسجلة لليوم في سجل هذا السيرفر. قد تضيع سجلات Railway عند إعادة النشر دون Volume.':'No stored fixes today. Railway storage may reset without a volume.'}</p>}
+    <p className="mt-2 text-[11px] text-slate-600">{ar?'الخط يُوصل النقاط المسجلة فقط؛ ولا يخمّن الطريق عند وجود فجوة تتجاوز 15 دقيقة.':'Connects recorded positions only; gaps longer than 15 minutes are not interpolated.'}</p>
   </section>;
 };
