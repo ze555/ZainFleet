@@ -1606,3 +1606,24 @@
  .zf-daylight-shell .zf-ref-workspace .zf-today-route .zf-readable-metric{padding:10px 5px;font-size:11px;overflow-wrap:anywhere}
  .zf-daylight-shell .zf-ref-workspace .zf-live-telemetry .zf-readable-metric{padding:12px 10px}
 }
+
+
+/* Blue palette scoped to the requested diagnostics and vehicle detail screens. */
+.zf-daylight-shell .zf-ref-workspace :is(.zf-diagnostic-blue-summary,.zf-diagnostic-blue-log){
+ background:radial-gradient(ellipse at 12% 0%,#177ec6 0%,transparent 56%),linear-gradient(125deg,#103e76,#145d99 55%,#123f73)!important;
+ color:#fff!important;border:1px solid #76b5e7!important;box-shadow:0 5px 18px #23578524!important;
+}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-summary h2,
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log :is(h1,h2){color:#fff!important;text-shadow:none!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-summary :is(.zf-diagnostic-muted,.zf-diagnostic-accent),
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log :is(.text-slate-200,.text-slate-300,.text-slate-400,.text-cyan-100,.text-cyan-300,.text-blue-300,.text-blue-400,[class~="text-cyan-100/80"]){color:#e0f2ff!important;text-shadow:none!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-metric{background:#f6faff!important;border:1px solid #d2e5f8!important;color:#173858!important;box-shadow:0 3px 9px #0b326121!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-metric .zf-diagnostic-muted{color:#486784!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-metric .zf-diagnostic-accent{color:#075eb3!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-action{background:#0879e5!important;color:#fff!important;font-weight:700;border:1px solid #55adfa}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log textarea{background:#f8fbff!important;color:#173858!important;border-color:#9ec7eb!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log textarea::placeholder{color:#607e9a!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log [class~="bg-slate-800/50"]{background:#f5faff!important;border-color:#cee2f5!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log [class~="bg-slate-800/50"] :is(.text-slate-400,.text-white){color:#164c81!important}
+.zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log [role="alert"]{color:#ffe3e3!important;background:#8b243d!important}
+.zf-daylight-shell .zf-ref-workspace .zf-real-cluster.zf-blue-detail-cluster{background:linear-gradient(135deg,#155a99,#0c3767)!important;border-color:#75b9ed!important;box-shadow:0 4px 15px #23578525!important}
