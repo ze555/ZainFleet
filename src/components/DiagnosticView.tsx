@@ -195,7 +195,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({ device, lang }) 
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-16">
-      <section dir={isAr ? 'rtl' : 'ltr'} className="rounded-3xl border border-cyan-400/40 bg-[#071c37] p-4 sm:p-6 text-white shadow-xl">
+      <section dir={isAr ? 'rtl' : 'ltr'} className="zf-diagnostic-blue-log rounded-3xl p-4 sm:p-6">
         <div className="flex flex-wrap justify-between items-start gap-3">
           <div><h2 className="flex items-center gap-2 font-black text-lg"><Terminal className="text-cyan-300" size={22}/> {isAr ? 'أداة سحب ونسخ Live Log' : 'Live Log Pull & Copy'}</h2>
             <p className="mt-2 text-xs leading-6 text-cyan-100/80">{isAr ? 'تسحب الحزم التي وصلت فعلياً من FMB140 إلى Railway؛ لا تقرأ ذاكرة الجهاز عن بُعد.':'Pulls packets actually received by Railway from FMB140; this does not read device memory remotely.'}</p>
@@ -209,10 +209,10 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({ device, lang }) 
         <label className="mt-4 flex items-center gap-2 text-xs font-bold text-slate-200"><input type="checkbox" checked={autoLog} onChange={e=>setAutoLog(e.target.checked)}/>{isAr ? 'سحب تلقائي كل 5 ثوانٍ' : 'Auto-pull every 5 seconds'}</label>
         <div className="mt-3 flex flex-wrap justify-between gap-2 text-[11px] text-slate-400"><span>{isAr ? 'حجم السجل:' : 'Log size:'} {new Blob([liveLog]).size.toLocaleString()} bytes</span><span>{isAr ? 'المعاينة تعرض آخر 60 ألف حرف؛ زر النسخ ينسخ النص كاملاً.' : 'Preview shows last 60k chars; Copy copies the complete log.'}</span></div>
         {liveLogError && <p role="alert" className="mt-3 rounded-xl bg-rose-500/15 p-3 text-xs text-rose-200">{liveLogError}</p>}
-        <textarea aria-label={isAr ? 'سجل الحزم المستلمة' : 'Received packet log'} readOnly dir="ltr" value={liveLog.slice(-60000)} placeholder={isAr ? 'اضغط سحب Log لعرض الحزم التي استقبلها السيرفر' : 'Press Pull Log to fetch received packets'} className="mt-3 min-h-[230px] w-full rounded-xl border border-cyan-600/30 bg-[#020d1d] p-3 font-mono text-[11px] leading-5 text-emerald-200 outline-none sm:min-h-[300px]"/>
+        <textarea aria-label={isAr ? 'سجل الحزم المستلمة' : 'Received packet log'} readOnly dir="ltr" value={liveLog.slice(-60000)} placeholder={isAr ? 'اضغط سحب Log لعرض الحزم التي استقبلها السيرفر' : 'Press Pull Log to fetch received packets'} className="mt-3 min-h-[230px] w-full rounded-xl border border-cyan-600/30 bg-white p-3 font-mono text-[11px] leading-5 text-slate-800 outline-none sm:min-h-[300px]"/>
       </section>
       {/* 1. Header Banner & Direct Download Bar */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-700/60 relative overflow-hidden">
+      <div className="zf-diagnostic-blue-log rounded-3xl p-6 sm:p-8 relative overflow-hidden">
         <div className="relative z-10">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
