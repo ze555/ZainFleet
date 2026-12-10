@@ -1627,3 +1627,48 @@
 .zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log [class~="bg-slate-800/50"] :is(.text-slate-400,.text-white){color:#164c81!important}
 .zf-daylight-shell .zf-ref-workspace .zf-diagnostic-blue-log [role="alert"]{color:#ffe3e3!important;background:#8b243d!important}
 .zf-daylight-shell .zf-ref-workspace .zf-real-cluster.zf-blue-detail-cluster{background:linear-gradient(135deg,#155a99,#0c3767)!important;border-color:#75b9ed!important;box-shadow:0 4px 15px #23578525!important}
+
+
+/* Elegant vehicle dossier, shared light-shell visual language. */
+.zf-daylight-shell .zf-detail-v2{color:#142e50!important;min-width:0;display:flex;flex-direction:column;gap:14px}
+.zf-detail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.zf-detail-toolbar>span{font-size:13px;font-weight:700;color:#526d88}
+.zf-detail-toolbar button{border:1px solid #cbdff2;background:#fff;color:#086ac5;font-weight:700;font-size:13px;padding:10px 14px;border-radius:12px}
+.zf-detail-hero{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0;background:linear-gradient(125deg,#f5faff,#dcedff);border:1px solid #c9dff3;border-radius:22px;padding:20px;box-shadow:0 5px 20px #315f8c10}
+.zf-detail-hero>div:first-child{min-width:0}
+.zf-detail-hero small{display:block;color:#527394;font-size:12px;font-weight:700}
+.zf-detail-hero h2{color:#143c66!important;font-size:clamp(20px,3vw,32px);font-weight:850;line-height:1.4;margin:4px 0 9px;overflow-wrap:anywhere}
+.zf-detail-art{flex:0 0 36%;max-width:240px;min-width:0;display:flex;align-items:center;justify-content:center;color:#0879e5}
+.zf-detail-art img{width:100%;height:auto;object-fit:contain;mix-blend-mode:multiply}
+.zf-detail-status{display:inline-flex;align-items:center;gap:6px;background:#e7eef7;color:#455f7d;border:1px solid #cad8e8;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:750}
+.zf-detail-status.online{background:#def8e9;color:#076749;border-color:#b8e7cc}
+.zf-detail-status i{height:7px;width:7px;border-radius:50%;background:currentColor;flex:none}
+.zf-detail-fields,.zf-detail-panel{background:#fff!important;border:1px solid #d5e4f3!important;border-radius:20px;padding:17px;box-shadow:0 4px 15px #315f8c0b;min-width:0;color:#142e50!important}
+.zf-detail-fields h3,.zf-detail-panel h3{display:flex;align-items:center;gap:8px;color:#164b7b!important;font-weight:800;font-size:16px;line-height:1.5;margin:0 0 12px}
+.zf-detail-fields h3 svg,.zf-detail-panel h3 svg{color:#0879e5;flex:none}
+.zf-detail-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.zf-detail-field{display:flex;gap:10px;align-items:center;background:#f5f9fe;border:1px solid #e1ebf6;border-radius:12px;padding:10px;min-width:0}
+.zf-detail-field-icon{display:flex;align-items:center;justify-content:center;background:#e2efff;border-radius:10px;color:#0973ce;width:36px;height:36px;flex:none}
+.zf-detail-field>div{min-width:0;flex:1}
+.zf-detail-field small{display:block;color:#57708a!important;font-weight:600;font-size:11px;margin-bottom:3px}
+.zf-detail-field strong{display:block;color:#142e50!important;font-weight:750;font-size:14px;overflow-wrap:anywhere;line-height:1.5;text-align:start}
+.zf-detail-note{color:#526d88!important;font-size:12px;line-height:1.7;margin:5px 0 10px}
+.zf-detail-error{color:#9b5700!important;background:#fff4dd;border-radius:10px;padding:10px;font-size:12px}
+@media(max-width:640px){
+ .zf-detail-hero{padding:14px;border-radius:18px}
+ .zf-detail-fields,.zf-detail-panel{padding:12px;border-radius:16px}
+ .zf-detail-field-grid{grid-template-columns:1fr;gap:0}
+ .zf-detail-field{background:transparent;border:0;border-bottom:1px solid #e5edf6;border-radius:0;padding:8px 2px}
+ .zf-detail-field:last-child{border-bottom:0}
+ .zf-detail-field>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ .zf-detail-field small{flex:0 0 40%;margin:0}
+ .zf-detail-field strong{font-size:12px;text-align:end}
+ .zf-detail-field-icon{width:30px;height:30px}
+ .zf-detail-field-icon svg{width:16px;height:16px}
+ .zf-detail-fields h3,.zf-detail-panel h3{font-size:14px;margin-bottom:8px}
+}
+/* Consistent compact navigation and alert typography in the authenticated light UI. */
+.zf-daylight-shell .zf-fault-card{gap:10px}
+.zf-daylight-shell .zf-fault-card :is(h3,h4){line-height:1.55;overflow-wrap:anywhere}
+.zf-daylight-shell .zf-fault-card small{line-height:1.5}
+.zf-daylight-shell .zf-ref-workspace{min-width:0}
