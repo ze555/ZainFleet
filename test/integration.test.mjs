@@ -8,12 +8,12 @@ import {createServer} from 'node:net';
 async function freePort(){const s=createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p}
 test('shipment lifecycle, isolation, OTP, COD and persistence',async t=>{
  const dir=await mkdtemp(join(tmpdir(),'zainship-')),port=await freePort(),origin='http://127.0.0.1:'+port;
- let child;const password='test-password-12345';
+ let child;const password='test-password-12345',passwordless=process.env.TEST_PASSWORDLESS==='true';
  async function stop(){if(child&&child.exitCode===null){const c=child;await new Promise(r=>{c.once('exit',r);c.kill()})}}
  t.after(async()=>{await stop();await rm(dir,{recursive:true,force:true})});
- async function start(){child=spawn(process.execPath,['server.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:String(port),APP_ORIGIN:origin,DB_PATH:join(dir,'db.sqlite'),DEMO_MODE:'true',ADMIN_PASSWORD:password,DEMO_PASSWORD:password},stdio:'ignore'});for(let i=0;i<100;i++){try{if((await fetch(origin+'/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,100))}throw Error('Server failed to start')}
+ async function start(){child=spawn(process.execPath,['server.mjs'],{env:{...process.env,NODE_ENV:'test',PORT:String(port),APP_ORIGIN:origin,DB_PATH:join(dir,'db.sqlite'),DEMO_MODE:'true',DEMO_PASSWORDLESS:passwordless?'true':'false',ADMIN_PASSWORD:password,DEMO_PASSWORD:password},stdio:'ignore'});for(let i=0;i<100;i++){try{if((await fetch(origin+'/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,100))}throw Error('Server failed to start')}
  async function req(path,body,cookie){const headers={};if(cookie)headers.Cookie=cookie;if(body!==undefined){headers.Origin=origin;headers['Content-Type']='application/json'}const r=await fetch(origin+'/api'+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]}}
- async function login(username){const r=await req('/login',{username,password});assert.equal(r.status,200);return r.cookie}
+ async function login(username){const r=await req('/login',{username,password:passwordless?'':password});assert.equal(r.status,200);return r.cookie}
  await start();
  const admin=await login('admin'),ops=await login('ops'),driver=await login('driver'),finance=await login('finance'),merchant=await login('merchant'),warehouse=await login('warehouse');
  const r=await req('/resources',undefined,admin);

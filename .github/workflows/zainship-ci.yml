@@ -15,3 +15,4 @@ jobs:
           node-version: '24'
       - run: npm run check
       - run: npm test
+      - run: TEST_PASSWORDLESS=true npm test
