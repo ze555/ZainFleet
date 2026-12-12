@@ -1,0 +1,11 @@
+{
+  "name": "زين فليت إكسبرس",
+  "short_name": "زين فليت",
+  "start_url": "/driver",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#f4f7f9",
+  "theme_color": "#0f766e",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

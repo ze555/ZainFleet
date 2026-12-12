@@ -1,22 +1,26 @@
+# ---- build the web app ----
 FROM node:22-slim AS builder
 WORKDIR /app
-COPY package*.json tsconfig*.json vite.config.ts index.html ./
-RUN npm install
-COPY src/ ./src/
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json vite.config.ts index.html ./
 COPY public/ ./public/
-COPY server.ts ./
+COPY src/ ./src/
+COPY shared/ ./shared/
 RUN npm run build
 
+# ---- runtime ----
 FROM node:22-slim AS runner
 WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=8080
-ENV TCP_PORT=5000
-COPY package*.json ./
-RUN npm install --omit=dev
+ENV NODE_ENV=production \
+    PORT=8080 \
+    TZ=Asia/Riyadh \
+    APP_TIMEZONE=Asia/Riyadh
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY tsconfig.json ./
+COPY server/ ./server/
+COPY shared/ ./shared/
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server.ts ./
-COPY --from=builder /app/src ./src
-COPY --from=builder /app/tsconfig*.json ./
-EXPOSE 8080 5000
+EXPOSE 8080
 CMD ["npm", "start"]

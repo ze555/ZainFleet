@@ -1,38 +1,44 @@
 {
-  "name": "zainfleet-teltonika-server",
-  "version": "1.0.0",
+  "name": "zainfleet-express",
+  "version": "2.0.0",
   "private": true,
+  "description": "ZainFleet Express — منصة متكاملة لإدارة وتتبع الشحنات لشركات الشحن والتوصيل",
   "type": "module",
+  "engines": { "node": ">=20" },
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "tsx watch --clear-screen=false server/index.ts",
     "build": "vite build",
-    "preview": "vite preview",
-    "start": "tsx server.ts",
-    "test": "tsx test-protocol.ts",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "seed": "tsx server/seed.ts",
+    "seed:reset": "tsx server/seed.ts --reset",
+    "test": "tsx server/tests/smoke.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "cors": "^2.8.5",
+    "compression": "^1.7.5",
     "express": "^4.21.2",
-    "leaflet": "^1.9.4",
-    "lucide-react": "^1.16.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "tsx": "^4.19.2",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "tsx": "^4.19.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
-    "@types/cors": "^2.8.17",
+    "@types/compression": "^1.7.5",
     "@types/express": "^5.0.0",
     "@types/leaflet": "^1.9.22",
     "@types/node": "^22.10.1",
+    "@types/pg": "^8.11.10",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.468.0",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7",
-    "@types/pg": "^8.11.10"
+    "vite": "^6.0.7"
   }
 }
