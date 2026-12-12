@@ -1,22 +1,8 @@
-FROM node:22-slim AS builder
+FROM node:24-bookworm-slim
 WORKDIR /app
-COPY package*.json tsconfig*.json vite.config.ts index.html ./
-RUN npm install
-COPY src/ ./src/
-COPY public/ ./public/
-COPY server.ts ./
-RUN npm run build
-
-FROM node:22-slim AS runner
-WORKDIR /app
+COPY --chown=node:node . .
+RUN mkdir -p /app/data && chown node:node /app/data
+USER node
 ENV NODE_ENV=production
-ENV PORT=8080
-ENV TCP_PORT=5000
-COPY package*.json ./
-RUN npm install --omit=dev
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server.ts ./
-COPY --from=builder /app/src ./src
-COPY --from=builder /app/tsconfig*.json ./
-EXPOSE 8080 5000
-CMD ["npm", "start"]
+EXPOSE 8080
+CMD ["node","server.mjs"]

@@ -1,7 +1,4 @@
+data
 .git
-.vs
-**/bin
-**/obj
-**/TestResults
-**/.DS_Store
-README.md
+.env
+node_modules
