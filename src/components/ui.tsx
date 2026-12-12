@@ -121,7 +121,10 @@ export function StatusBadge({ status, publicLabel, size = 'md' }: { status: stri
 }
 
 // ------------------------------------------------------------------ Form controls
-const field = 'w-full rounded-xl border-0 bg-white px-3.5 text-sm text-slate-800 ring-1 ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 focus:outline-none transition disabled:bg-slate-50 disabled:text-slate-500';
+const field = 'rounded-xl border-0 bg-white px-3.5 text-sm text-slate-800 ring-1 ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 focus:outline-none transition disabled:bg-slate-50 disabled:text-slate-500';
+
+/** Full width unless the caller sets an explicit base width (w-40 …); responsive widths (sm:w-40) keep full width on phones. */
+const fieldW = (className?: string) => (/(^|\s)w-/.test(className || '') ? '' : 'w-full');
 
 export function Field({ label, hint, error, children, className, required }: { label?: ReactNode; hint?: ReactNode; error?: string | null; children: ReactNode; className?: string; required?: boolean }) {
   return (
@@ -142,21 +145,21 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   icon ? (
     <div className="relative">
       <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-400">{icon}</span>
-      <input ref={ref} className={cx(field, 'h-10 pr-10', className)} {...rest} />
+      <input ref={ref} className={cx(field, 'h-10 w-full pr-10', className)} {...rest} />
     </div>
   ) : (
-    <input ref={ref} className={cx(field, 'h-10', className)} {...rest} />
+    <input ref={ref} className={cx(field, fieldW(className), 'h-10', className)} {...rest} />
   ),
 );
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(({ className, children, ...rest }, ref) => (
-  <select ref={ref} className={cx(field, 'h-10 pl-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%2394a3b8%27 stroke-width=%272%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E")] bg-[length:16px] bg-[left_0.6rem_center] bg-no-repeat', className)} {...rest}>
+  <select ref={ref} className={cx(field, fieldW(className), 'h-10 pl-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%2394a3b8%27 stroke-width=%272%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E")] bg-[length:16px] bg-[left_0.6rem_center] bg-no-repeat', className)} {...rest}>
     {children}
   </select>
 ));
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...rest }, ref) => (
-  <textarea ref={ref} className={cx(field, 'min-h-[84px] py-2.5', className)} {...rest} />
+  <textarea ref={ref} className={cx(field, fieldW(className), 'min-h-[84px] py-2.5', className)} {...rest} />
 ));
 
 export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; hint?: ReactNode }) {
@@ -205,12 +208,12 @@ export function Stat({ label, value, icon, tone = 'brand', sub, to, trend }: { l
     emerald: 'bg-emerald-50 text-emerald-700', violet: 'bg-violet-50 text-violet-700', slate: 'bg-slate-100 text-slate-700', teal: 'bg-teal-50 text-teal-700', orange: 'bg-orange-50 text-orange-700',
   };
   const body = (
-    <div className="flex h-full items-start gap-3.5 rounded-2xl bg-white p-4 ring-1 ring-slate-200/70 transition hover:ring-slate-300">
-      {icon && <div className={cx('flex size-11 shrink-0 items-center justify-center rounded-xl', toneBg[tone])}>{icon}</div>}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-slate-500">{label}</p>
-        <p className="num mt-1 text-2xl font-bold text-slate-900">{value}</p>
-        {sub && <p className="mt-0.5 truncate text-xs text-slate-500">{sub}</p>}
+    <div className="flex h-full flex-col items-start gap-2.5 rounded-2xl bg-white p-3.5 ring-1 ring-slate-200/70 transition hover:ring-slate-300 sm:flex-row sm:gap-3.5 sm:p-4">
+      {icon && <div className={cx('flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-11', toneBg[tone])}>{icon}</div>}
+      <div className="w-full min-w-0 flex-1">
+        <p className="line-clamp-2 text-xs font-medium leading-snug text-slate-500">{label}</p>
+        <p className="num mt-1 whitespace-nowrap text-lg font-bold leading-tight text-slate-900 min-[400px]:text-xl sm:text-2xl">{value}</p>
+        {sub && <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500">{sub}</p>}
       </div>
       {trend}
     </div>

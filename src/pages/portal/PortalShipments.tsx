@@ -39,14 +39,36 @@ export default function PortalShipments() {
       <Tabs value={status} onChange={(v) => { setStatus(v); setPage(1); }} items={TABS} />
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-          <div className="min-w-60 flex-1"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="رقم التتبع، رقم الطلب، اسم أو جوال المستلم" /></div>
-          <Input type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Input type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
+          <div className="w-full min-w-0 sm:min-w-60 sm:flex-1"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="رقم التتبع، رقم الطلب، اسم أو جوال المستلم" /></div>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <Input type="date" className="sm:w-40" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من تاريخ" />
+            <Input type="date" className="sm:w-40" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى تاريخ" />
+          </div>
           {selected.size > 0 && <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => window.open(`/print/labels?ids=${[...selected].join(',')}`, '_blank')}>طباعة {selected.size} ملصق</Button>}
         </div>
         {error ? <div className="p-4"><ErrorBox error={error} onRetry={reload} /></div> : loading && !data ? <Loading /> : !rows.length ? <Empty title="لا توجد شحنات" /> : (
           <>
-            <Table>
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {rows.map((s) => (
+                <li key={s.id} className={cx('flex gap-3 px-4 py-3.5 active:bg-slate-50', selected.has(s.id) && 'bg-brand-50/50')} onClick={() => nav(`/portal/shipments/${s.id}`)}>
+                  <input type="checkbox" className="mt-1 size-4 shrink-0 accent-brand-600" checked={selected.has(s.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(s.id)} aria-label="تحديد" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="ltr num text-sm font-semibold text-brand-700">{s.tracking_no}</span>
+                      <StatusBadge status={s.status} size="sm" />
+                    </div>
+                    <div className="mt-1 truncate text-sm font-medium text-slate-800">{s.recipient_name} <span className="font-normal text-slate-400">• {s.recipient_city}</span></div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                      {s.reference && <span>{s.reference}</span>}
+                      <span>{s.cod_amount > 0 ? <>تحصيل <span className="num font-semibold text-slate-800">{money(s.cod_amount)}</span></> : 'مدفوع'}</span>
+                      <span>رسوم <span className="num">{money(s.total_fee)}</span></span>
+                      <span>{date(s.expected_delivery)}</span>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Table className="hidden md:block">
               <thead><tr><Th className="w-10"><input type="checkbox" className="size-4 accent-brand-600" checked={rows.every((r) => selected.has(r.id))} onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())} /></Th><Th>رقم التتبع</Th><Th>المستلم</Th><Th>المدينة</Th><Th>الحالة</Th><Th>التحصيل</Th><Th>الرسوم</Th><Th>التسليم المتوقع</Th><Th>آخر تحديث</Th></tr></thead>
               <tbody>{rows.map((s) => (
                 <tr key={s.id} className={cx('cursor-pointer hover:bg-slate-50', selected.has(s.id) && 'bg-brand-50/50')} onClick={() => nav(`/portal/shipments/${s.id}`)}>

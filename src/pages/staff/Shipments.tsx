@@ -98,24 +98,24 @@ export default function Shipments() {
 
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-          <div className="min-w-60 flex-1">
+          <div className="w-full min-w-0 sm:w-auto sm:min-w-60 sm:flex-1">
             <Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="رقم التتبع، المرجع، اسم أو جوال المستلم، المرسل" />
           </div>
-          <Select className="w-44" value={filters.zone_id} onChange={(e) => setF('zone_id', e.target.value)}>
+          <Select className="min-w-0 flex-1 sm:w-44 sm:flex-none" value={filters.zone_id} onChange={(e) => setF('zone_id', e.target.value)}>
             <option value="">كل المدن</option>
             {zones?.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
           </Select>
-          <Select className="w-40" value={filters.sort} onChange={(e) => setF('sort', e.target.value)}>
+          <Select className="min-w-0 flex-1 sm:w-40 sm:flex-none" value={filters.sort} onChange={(e) => setF('sort', e.target.value)}>
             <option value="newest">الأحدث أولاً</option>
             <option value="oldest">الأقدم أولاً</option>
             <option value="updated">آخر تحديث</option>
             <option value="expected">موعد التسليم</option>
             <option value="cod">مبلغ التحصيل</option>
           </Select>
-          <Button variant={activeFilters ? 'outline' : 'secondary'} icon={<SlidersHorizontal className="size-4" />} onClick={() => setShowFilters((s) => !s)}>
-            فلاتر {activeFilters ? `(${activeFilters})` : ''}
+          <Button variant={activeFilters ? 'outline' : 'secondary'} icon={<SlidersHorizontal className="size-4" />} onClick={() => setShowFilters((s) => !s)} aria-label="فلاتر" title="فلاتر">
+            <span className="hidden sm:inline">فلاتر</span> {activeFilters ? `(${activeFilters})` : ''}
           </Button>
-          <Button variant="ghost" icon={<RefreshCw className="size-4" />} onClick={reload} title="تحديث" />
+          <Button variant="ghost" className="max-sm:hidden" icon={<RefreshCw className="size-4" />} onClick={reload} title="تحديث" aria-label="تحديث" />
         </div>
         {showFilters && (
           <div className="grid gap-3 border-b border-slate-100 bg-slate-50/50 p-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -191,7 +191,40 @@ export default function Shipments() {
           <Empty title="لا توجد شحنات مطابقة" hint="جرّب تغيير الفلاتر أو البحث" />
         ) : (
           <>
-            <Table>
+            {/* phones: card list */}
+            <div className="md:hidden">
+              <label className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+                <input type="checkbox" checked={allSelected} onChange={toggleAll} className="size-4 accent-brand-600" /> تحديد الكل في الصفحة
+              </label>
+              <ul className="divide-y divide-slate-100">
+                {rows.map((s) => {
+                  const late = s.expected_delivery && new Date(s.expected_delivery) < new Date(new Date().toDateString()) && !['delivered', 'returned', 'cancelled'].includes(s.status);
+                  return (
+                    <li key={s.id} className={cx('flex gap-3 px-4 py-3.5 active:bg-slate-50', selected.has(s.id) && 'bg-brand-50/50')} onClick={() => nav(`/app/shipments/${s.id}`)}>
+                      <input type="checkbox" checked={selected.has(s.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(s.id)} className="mt-1 size-4 shrink-0 accent-brand-600" aria-label="تحديد" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="ltr num text-sm font-semibold text-brand-700">{s.tracking_no}</span>
+                          <StatusBadge status={s.status} size="sm" />
+                        </div>
+                        <div className="mt-1 truncate text-sm font-medium text-slate-800">
+                          {s.recipient_name} <span className="font-normal text-slate-400">• {s.recipient_city}{s.recipient_district ? ` — ${s.recipient_district}` : ''}</span>
+                        </div>
+                        <div className="mt-0.5 truncate text-xs text-slate-500">{s.merchant_name || s.sender_name}{s.driver_name && ` • ${s.driver_name}`}</div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                          {s.cod_amount > 0 ? <span className="num font-semibold text-slate-800">{money(s.cod_amount)}</span> : <span className="text-slate-400">مدفوع</span>}
+                          <span className={late ? 'font-semibold text-rose-600' : 'text-slate-500'}>{late && <AlertTriangle className="ml-0.5 inline size-3" />}{date(s.expected_delivery)}</span>
+                          {s.attempts > 0 && <span className="text-rose-600">{s.attempts} محاولة</span>}
+                          {s.service_type !== 'standard' && <Badge tone={s.service_type === 'same_day' ? 'rose' : 'amber'} className="px-1.5 text-[10px]">{SERVICE_TYPES[s.service_type as keyof typeof SERVICE_TYPES].label}</Badge>}
+                          {s.priority !== 'normal' && <Badge tone="rose" className="px-1.5 text-[10px]">{s.priority === 'urgent' ? 'عاجل' : 'مرتفع'}</Badge>}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <Table className="hidden md:block">
               <thead>
                 <tr>
                   <Th className="w-10"><input type="checkbox" checked={allSelected} onChange={toggleAll} className="size-4 accent-brand-600" /></Th>

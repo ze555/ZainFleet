@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { num as fmt } from '../lib/format';
 import { cx } from './ui';
 
@@ -14,14 +14,21 @@ export interface Series {
 /** Measure container width so SVG text is never stretched. */
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const [w, setW] = useState(640);
-  useEffect(() => {
+  const [w, setW] = useState(0);
+  useLayoutEffect(() => {
     if (!ref.current) return;
-    const ro = new ResizeObserver((e) => setW(Math.max(240, Math.round(e[0].contentRect.width))));
+    setW(Math.max(200, Math.round(ref.current.getBoundingClientRect().width)));
+    const ro = new ResizeObserver((e) => setW(Math.max(200, Math.round(e[0].contentRect.width))));
     ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);
   return [ref, w] as const;
+}
+
+/** Left padding wide enough for the longest y-axis label (10px font ≈ 6px per char). */
+function axisPad(labels: string[]) {
+  const longest = Math.max(...labels.map((l) => String(l).length));
+  return Math.min(96, Math.max(32, Math.round(longest * 6 + 14)));
 }
 
 function niceMax(v: number) {
@@ -53,12 +60,12 @@ export function TrendChart({
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const H = height;
-  const pad = { t: 10, r: 8, b: 26, l: 40 };
   const max = useMemo(() => niceMax(Math.max(1, ...data.flatMap((d) => series.map((s) => Number(d[s.key]) || 0)))), [data, series]);
+  const pad = { t: 10, r: 8, b: 26, l: axisPad([0, max].map(formatY)) };
   const x = (i: number) => pad.l + (data.length <= 1 ? 0 : (i * (W - pad.l - pad.r)) / (data.length - 1));
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
-  const labelEvery = Math.max(1, Math.ceil(data.length / 7));
+  const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.min(7, Math.floor((W - pad.l - pad.r) / 70)))));
 
   const onMove = (e: React.MouseEvent) => {
     const rect = ref.current!.getBoundingClientRect();
@@ -70,18 +77,18 @@ export function TrendChart({
   return (
     <div>
       <Legend series={series} />
-      <div ref={ref} className="relative" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-        <svg width={W} height={H} className="block" role="img">
+      <div ref={ref} className="chart-box relative" style={{ minHeight: H }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+        {W > 0 && <svg width={W} height={H} className="block" role="img">
           {ticks.map((t) => (
             <g key={t}>
               <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#eef2f5" strokeWidth={1} />
-              <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize={10} fill="#94a3b8">
+              <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" direction="ltr" fontSize={10} fill="#94a3b8">
                 {formatY(t)}
               </text>
             </g>
           ))}
           {data.map((d, i) =>
-            i % labelEvery === 0 || i === data.length - 1 ? (
+            i === data.length - 1 || (i % labelEvery === 0 && data.length - 1 - i >= labelEvery / 2) ? (
               <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize={10} fill="#94a3b8">
                 {formatX ? formatX(d[xKey]) : d[xKey]}
               </text>
@@ -105,7 +112,7 @@ export function TrendChart({
               ))}
             </g>
           )}
-        </svg>
+        </svg>}
         {hover !== null && data[hover] && (
           <div
             className="pointer-events-none absolute top-2 z-10 min-w-36 rounded-xl bg-ink-900/95 px-3 py-2 text-xs text-white shadow-lg"
@@ -135,22 +142,22 @@ export function BarChart({
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const H = height;
-  const pad = { t: 10, r: 8, b: 26, l: 40 };
   const max = niceMax(Math.max(1, ...data.flatMap((d) => series.map((s) => Number(d[s.key]) || 0))));
+  const pad = { t: 10, r: 8, b: 26, l: axisPad([0, max / 2, max].map(formatY)) };
   const band = (W - pad.l - pad.r) / Math.max(1, data.length);
   const gap = 2;
   const bw = Math.min(28, (band * 0.7) / series.length);
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
-  const labelEvery = Math.max(1, Math.ceil(data.length / 10));
+  const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.min(10, Math.floor((W - pad.l - pad.r) / 56)))));
   return (
     <div>
       <Legend series={series} />
-      <div ref={ref} className="relative">
-        <svg width={W} height={H} className="block">
+      <div ref={ref} className="chart-box relative" style={{ minHeight: H }}>
+        {W > 0 && <svg width={W} height={H} className="block">
           {[0, 0.5, 1].map((f) => (
             <g key={f}>
               <line x1={pad.l} x2={W - pad.r} y1={y(f * max)} y2={y(f * max)} stroke="#eef2f5" />
-              <text x={pad.l - 8} y={y(f * max) + 4} textAnchor="end" fontSize={10} fill="#94a3b8">
+              <text x={pad.l - 8} y={y(f * max) + 4} textAnchor="end" direction="ltr" fontSize={10} fill="#94a3b8">
                 {formatY(f * max)}
               </text>
             </g>
@@ -165,7 +172,7 @@ export function BarChart({
                   const h = Math.max(v > 0 ? 2 : 0, y(0) - y(v));
                   return <rect key={s.key} x={cx0 + si * (bw + gap)} y={y(0) - h} width={bw} height={h} rx={Math.min(4, bw / 2)} fill={s.color || SERIES[si]} />;
                 })}
-                {(i % labelEvery === 0 || i === data.length - 1) && (
+                {(i === data.length - 1 || (i % labelEvery === 0 && data.length - 1 - i >= labelEvery / 2)) && (
                   <text x={pad.l + band * i + band / 2} y={H - 6} textAnchor="middle" fontSize={10} fill="#94a3b8">
                     {formatX ? formatX(d[xKey]) : d[xKey]}
                   </text>
@@ -173,7 +180,7 @@ export function BarChart({
               </g>
             );
           })}
-        </svg>
+        </svg>}
         {hover !== null && (
           <div className="pointer-events-none absolute top-2 z-10 rounded-xl bg-ink-900/95 px-3 py-2 text-xs text-white shadow-lg" style={{ left: `${Math.min(80, Math.max(2, ((pad.l + band * hover) / W) * 100 - 8))}%` }}>
             <div className="mb-1 font-semibold">{formatX ? formatX(data[hover][xKey]) : data[hover][xKey]}</div>

@@ -17,7 +17,7 @@ export default function PortalDashboard() {
         <Button variant="secondary" icon={<FileUp className="size-4" />} to="/portal/shipments/import">رفع ملف</Button>
         <Button icon={<PackagePlus className="size-4" />} to="/portal/shipments/new">شحنة جديدة</Button>
       </>} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="شحنات هذا الشهر" value={st.month} icon={<Boxes className="size-5" />} sub={`${st.total} إجمالاً`} to="/portal/shipments" />
         <Stat label="قيد التوصيل" value={st.open} icon={<Truck className="size-5" />} tone="sky" sub={`${st.out_for_delivery} مع المندوب الآن`} />
         <Stat label="تم التسليم" value={st.delivered} icon={<CheckCircle2 className="size-5" />} tone="emerald" sub={st.total ? `${Math.round((st.delivered / st.total) * 100)}% نسبة النجاح` : undefined} />

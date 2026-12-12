@@ -29,7 +29,7 @@ export default function MerchantDetail() {
           <Button variant="secondary" icon={<Package className="size-4" />} to={`/app/shipments?merchant_id=${m.id}`}>الشحنات</Button>
           {can('merchants.manage') && <Button icon={<Pencil className="size-4" />} onClick={() => setEdit(m)}>تعديل</Button>}
         </>} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <Stat label="إجمالي الشحنات" value={st.total} />
         <Stat label="تم التسليم" value={st.delivered} tone="emerald" sub={st.total ? `${Math.round((st.delivered / st.total) * 100)}%` : undefined} />
         <Stat label="مرتجعات" value={st.returned} tone="rose" />

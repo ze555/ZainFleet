@@ -47,7 +47,7 @@ export default function LiveMap() {
       <PageHeader title="الخريطة الحية" subtitle={`${drivers.length} مندوب • ${counts.on_route} في جولة • ${counts.available} متاح • ${data.shipments.length} شحنة نشطة`} actions={
         <div className="flex flex-wrap items-center gap-3">
           <Toggle checked={showStops} onChange={setShowStops} label="إظهار الشحنات" />
-          <Select className="w-44" value={branch} onChange={(e) => setBranch(e.target.value)}>
+          <Select className="min-w-0 flex-1 sm:w-44 sm:flex-none" value={branch} onChange={(e) => setBranch(e.target.value)}>
             <option value="">كل الفروع</option>
             {branchNames.map((b) => <option key={b} value={b}>{b}</option>)}
           </Select>

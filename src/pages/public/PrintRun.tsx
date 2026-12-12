@@ -18,11 +18,11 @@ export default function PrintRun() {
   if (!r) return <Loading />;
   const cod = r.shipments.reduce((a: number, s: any) => a + Number(s.cod_amount || 0), 0);
   return (
-    <div className="min-h-screen bg-slate-200 py-8 print:bg-white print:py-0" dir="rtl">
+    <div className="min-h-screen bg-slate-200 px-3 py-6 sm:py-8 print:bg-white print:p-0" dir="rtl">
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end">
         <Button icon={<Printer className="size-4" />} onClick={() => window.print()}>طباعة</Button>
       </div>
-      <div className="print-area mx-auto max-w-[210mm] bg-white p-8 text-xs text-slate-800 shadow-xl">
+      <div className="print-area mx-auto max-w-[210mm] bg-white p-4 sm:p-8 text-xs text-slate-800 shadow-xl">
         <div className="flex items-center justify-between border-b-2 border-slate-800 pb-4">
           <div className="flex items-center gap-3">
             <Logo className="size-12" />
@@ -36,7 +36,7 @@ export default function PrintRun() {
             <p className="ltr num font-bold">{r.code}</p>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-4 gap-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             ['المندوب', r.driver_name],
             ['المركبة', r.plate || '—'],
@@ -53,7 +53,8 @@ export default function PrintRun() {
             </div>
           ))}
         </div>
-        <table className="mt-5 w-full">
+        <div className="mt-5 overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[600px] print:min-w-0">
           <thead>
             <tr className="bg-slate-800 text-white">
               <th className="p-2 text-right">#</th><th className="p-2 text-right">رقم الشحنة</th><th className="p-2 text-right">المستلم / الجوال</th>
@@ -73,6 +74,7 @@ export default function PrintRun() {
             ))}
           </tbody>
         </table>
+        </div>
         <div className="mt-10 grid grid-cols-3 gap-8 text-center">
           <div className="border-t border-slate-400 pt-2">توقيع المندوب</div>
           <div className="border-t border-slate-400 pt-2">توقيع أمين المستودع</div>

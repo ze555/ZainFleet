@@ -62,19 +62,19 @@ export function LocationSharer() {
     { v: 'offline', label: 'خارج الدوام', icon: Power, on: 'bg-slate-500' },
   ];
   return (
-    <div className="flex items-center justify-between gap-2 rounded-2xl bg-white/10 p-1.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-2xl bg-white/10 p-1.5">
       <div className="flex gap-1">
         {status === 'on_route' ? (
           <span className="rounded-xl bg-brand-500 px-3 py-1.5 text-xs font-semibold">في جولة</span>
         ) : (
           opts.map((o) => (
-            <button key={o.v} onClick={() => setStatus(o.v)} className={cx('flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium transition', status === o.v ? `${o.on} text-white shadow` : 'text-white/70 hover:bg-white/10')}>
+            <button key={o.v} onClick={() => setStatus(o.v)} className={cx('flex items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium transition', status === o.v ? `${o.on} text-white shadow` : 'text-white/70 hover:bg-white/10')}>
               <o.icon className="size-3.5" />{o.label}
             </button>
           ))
         )}
       </div>
-      <span className={cx('flex items-center gap-1.5 px-2 text-[11px]', gps === 'on' ? 'text-emerald-300' : gps === 'denied' ? 'text-rose-300' : 'text-white/60')}>
+      <span className={cx('flex items-center gap-1.5 whitespace-nowrap px-2 py-1 text-[11px]', gps === 'on' ? 'text-emerald-300' : gps === 'denied' ? 'text-rose-300' : 'text-white/60')}>
         {gps === 'on' ? <Navigation className="size-3.5" /> : <NavigationOff className="size-3.5" />}
         {gps === 'on' ? 'الموقع مُشارك' : gps === 'waiting' ? 'جارٍ تحديد الموقع…' : gps === 'denied' ? 'فعّل إذن الموقع' : 'الموقع متوقف'}
       </span>

@@ -43,7 +43,7 @@ export default function Dashboard() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="شحنات جديدة اليوم" value={num(t.created_today)} icon={<Boxes className="size-5" />} tone="sky" to="/app/shipments" />
         <Stat label="تم تسليمها اليوم" value={num(t.delivered_today)} icon={<CheckCircle2 className="size-5" />} tone="emerald" sub={`إيراد اليوم ${money(t.revenue_today)}`} />
         <Stat label="مع المندوبين الآن" value={num(t.out_for_delivery)} icon={<Navigation className="size-5" />} tone="teal" to="/app/live" sub={`${data.drivers.on_route} مندوب في جولة`} />

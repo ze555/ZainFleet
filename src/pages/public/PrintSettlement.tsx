@@ -16,11 +16,11 @@ export default function PrintSettlement() {
   if (!s) return <Loading />;
   const c = info?.company;
   return (
-    <div className="min-h-screen bg-slate-200 py-8 print:bg-white print:py-0" dir="rtl">
+    <div className="min-h-screen bg-slate-200 px-3 py-6 sm:py-8 print:bg-white print:p-0" dir="rtl">
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end">
         <Button icon={<Printer className="size-4" />} onClick={() => window.print()}>طباعة / حفظ PDF</Button>
       </div>
-      <div className="print-area mx-auto max-w-[210mm] bg-white p-10 text-sm text-slate-800 shadow-xl">
+      <div className="print-area mx-auto max-w-[210mm] bg-white p-5 sm:p-10 text-sm text-slate-800 shadow-xl">
         <div className="flex items-start justify-between border-b-2 border-slate-800 pb-5">
           <div className="flex items-center gap-3">
             <Logo className="size-14" />
@@ -41,7 +41,7 @@ export default function PrintSettlement() {
             <p className="text-base font-bold">{s.merchant_name}</p>
             <p className="text-xs text-slate-500">رمز العميل: {s.merchant_code}</p>
             <p className="mt-2 text-xs">البنك: {s.bank_name || '—'}</p>
-            <p className="ltr text-right text-xs">{s.iban || '—'}</p>
+            <p className="ltr break-all text-right text-xs">{s.iban || '—'}</p>
           </div>
           <div className="rounded-xl bg-slate-50 p-4">
             <p className="text-xs text-slate-500">فترة التسوية</p>
@@ -50,7 +50,8 @@ export default function PrintSettlement() {
             {s.payment_ref && <p className="text-xs">مرجع التحويل: <span className="ltr">{s.payment_ref}</span></p>}
           </div>
         </div>
-        <table className="mt-6 w-full text-xs">
+        <div className="mt-6 overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[600px] text-xs print:min-w-0">
           <thead>
             <tr className="bg-slate-800 text-white">
               <th className="p-2 text-right">#</th><th className="p-2 text-right">رقم الشحنة</th><th className="p-2 text-right">المرجع</th><th className="p-2 text-right">المستلم</th>
@@ -72,6 +73,7 @@ export default function PrintSettlement() {
             ))}
           </tbody>
         </table>
+        </div>
         <div className="mr-auto mt-6 w-72 space-y-2 rounded-xl bg-slate-50 p-4">
           <div className="flex justify-between"><span>عدد الشحنات</span><b className="num">{s.shipments_count}</b></div>
           <div className="flex justify-between"><span>إجمالي مبالغ التحصيل</span><b className="num">{money(s.cod_total)}</b></div>

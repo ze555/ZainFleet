@@ -33,7 +33,7 @@ export default function DriverDetail() {
           <Button variant="secondary" icon={<Phone className="size-4" />} onClick={() => (location.href = telHref(d.phone)!)}>اتصال</Button>
           {can('fleet.manage') && <Button icon={<Pencil className="size-4" />} onClick={() => setEdit(d)}>تعديل</Button>}
         </>} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <Stat label="إجمالي التسليمات" value={st.delivered} />
         <Stat label="تسليمات الشهر" value={st.delivered_month} tone="emerald" />
         <Stat label="نسبة النجاح" value={successRate === null ? '—' : `${successRate}%`} tone="sky" sub={`${st.failed} محاولة فاشلة`} />

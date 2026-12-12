@@ -26,9 +26,9 @@ export default function Reports() {
         {PRESETS.map((p) => (
           <button key={p.label} onClick={() => { setFrom(p.from()); setTo(today()); }} className={cx('rounded-full border px-3 py-1.5 text-sm transition', from === p.from() && to === today() ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 text-slate-600 hover:border-slate-300')}>{p.label}</button>
         ))}
-        <div className="ms-auto flex items-center gap-2 text-sm text-slate-500">
-          من <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="w-40" />
-          إلى <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="w-40" />
+        <div className="flex w-full items-center gap-2 text-sm text-slate-500 sm:ms-auto sm:w-auto">
+          من <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="min-w-0 flex-1 sm:w-40 sm:flex-none" />
+          إلى <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="min-w-0 flex-1 sm:w-40 sm:flex-none" />
         </div>
       </div>
       <Tabs value={tab} onChange={setTab} items={[{ value: 'overview', label: 'نظرة عامة' }, { value: 'drivers', label: 'المندوبون' }, { value: 'merchants', label: 'العملاء' }, { value: 'branches', label: 'الفروع' }]} />
@@ -54,7 +54,7 @@ function Overview({ range }: { range: string }) {
   const failTotal = data.failures.reduce((a: number, f: any) => a + f.n, 0);
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="إجمالي الشحنات" value={num(k.total)} sub={`${num(k.open)} مفتوحة • ${num(k.weight)} كجم`} />
         <Stat label="نسبة التسليم الناجح" value={pct(successRate)} tone="emerald" sub={`${num(k.delivered)} مُسلّمة • ${num(k.returned)} مرتجعة`} />
         <Stat label="الالتزام بالموعد" value={pct(onTime)} tone="sky" sub={`تسليم من أول محاولة ${pct(firstAttempt)}`} />

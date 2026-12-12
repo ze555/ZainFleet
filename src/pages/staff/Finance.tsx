@@ -17,7 +17,7 @@ export default function Finance() {
   return (
     <div className="space-y-5">
       <PageHeader title="المالية" subtitle="دورة النقد: تحصيل المندوب ← توريد للخزينة ← تسوية العميل" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="نقد لدى المندوبين" value={money(s.cod_with_drivers)} icon={<Wallet className="size-5" />} tone="amber" sub={s.pendingHandovers.n ? `${s.pendingHandovers.n} توريد بانتظار التأكيد` : 'لا توريدات معلقة'} />
         <Stat label="في الخزينة (مستحق للعملاء)" value={money(s.cod_in_treasury)} icon={<Landmark className="size-5" />} tone="sky" />
         <Stat label="تسويات غير مدفوعة" value={money(s.unpaidSettlements.amount)} icon={<FileText className="size-5" />} tone="rose" sub={`${s.unpaidSettlements.n} كشف`} />

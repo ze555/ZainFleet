@@ -12,7 +12,7 @@ export default function PortalFinance() {
   return (
     <div className="space-y-5">
       <PageHeader title="المستحقات والتسويات" subtitle="مبالغ التحصيل المستلمة من عملائك بعد خصم رسوم الشحن" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="صافي مستحق لك" value={money(s.net_due)} icon={<Wallet className="size-5" />} tone="emerald" sub="سيُضمَّن في التسوية القادمة" />
         <Stat label="تحصيل تم استلامه" value={money(s.cod_due)} icon={<Landmark className="size-5" />} tone="sky" />
         <Stat label="رسوم شحن مستحقة" value={money(s.fees_due)} icon={<Receipt className="size-5" />} tone="rose" />

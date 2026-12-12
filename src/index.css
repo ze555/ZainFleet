@@ -32,6 +32,13 @@ body { font-family: var(--font-sans); color: #0f172a; -webkit-font-smoothing: an
 .num, .tabular { font-variant-numeric: tabular-nums; }
 .ltr { direction: ltr; unicode-bidi: isolate; }
 
+/* Responsive safety: a grid track must never grow past the screen because of a wide
+   child (chart, table, code block). Wide content scrolls inside its own container. */
+.grid > * { min-width: 0; }
+html, body { overflow-x: clip; }
+/* Measured chart wrappers: their intrinsic width must not depend on the SVG inside. */
+.chart-box { contain: inline-size; width: 100%; overflow: hidden; }
+
 /* scrollbars */
 * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 

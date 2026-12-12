@@ -26,11 +26,11 @@ export default function Runs() {
       <div className="flex flex-wrap items-end gap-3">
         <Tabs value={status} onChange={setStatus} items={[{ value: 'active', label: 'النشطة' }, { value: 'planned', label: 'المخططة' }, { value: 'in_progress', label: 'قيد التنفيذ' }, { value: 'completed', label: 'المكتملة' }, { value: 'all', label: 'الكل' }]} />
         <div className="ms-auto flex gap-2">
-          <Select className="w-40" value={type} onChange={(e) => setType(e.target.value)}>
+          <Select className="min-w-0 flex-1 sm:w-40 sm:flex-none" value={type} onChange={(e) => setType(e.target.value)}>
             <option value="">كل الأنواع</option>
             {Object.entries(RUN_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
-          <Input type="date" className="w-40" value={day} onChange={(e) => setDay(e.target.value)} />
+          <Input type="date" className="min-w-0 flex-1 sm:w-40 sm:flex-none" value={day} onChange={(e) => setDay(e.target.value)} />
         </div>
       </div>
       <Card padded={false}>

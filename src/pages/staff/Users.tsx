@@ -23,7 +23,7 @@ export default function Users() {
       <Card padded={false}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
           <div className="w-64"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث" /></div>
-          <Select className="w-44" value={role} onChange={(e) => setRole(e.target.value)}>
+          <Select className="min-w-0 flex-1 sm:w-44 sm:flex-none" value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">كل الأدوار</option>
             {Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </Select>

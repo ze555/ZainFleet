@@ -64,7 +64,7 @@ export default function RunDetail() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="الشحنات" value={r.shipments.length} />
         <Stat label="تمت" value={done} tone="emerald" sub={r.shipments.length ? `${Math.round((done / r.shipments.length) * 100)}%` : undefined} />
         <Stat label="محاولات فاشلة" value={failed} tone="rose" />

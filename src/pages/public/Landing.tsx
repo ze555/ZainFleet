@@ -39,7 +39,7 @@ export default function Landing() {
       </header>
 
       {/* hero */}
-      <section className="relative overflow-hidden bg-gradient-to-bl from-ink-900 via-[#0c3b3d] to-brand-800 pb-28 pt-36 text-white">
+      <section className="relative overflow-hidden bg-gradient-to-bl from-ink-900 via-[#0c3b3d] to-brand-800 pb-24 pt-28 text-white sm:pb-28 sm:pt-36">
         <div className="pointer-events-none absolute -left-40 top-10 size-[38rem] rounded-full bg-brand-400/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 right-0 size-[30rem] rounded-full bg-amber-300/10 blur-3xl" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 lg:grid-cols-2">
@@ -85,7 +85,7 @@ export default function Landing() {
       </section>
 
       {/* features */}
-      <section id="services" className="mx-auto -mt-16 max-w-7xl px-5">
+      <section id="services" className="relative z-10 mx-auto -mt-16 max-w-7xl px-5">
         <div className="grid gap-4 md:grid-cols-3">
           {[
             { icon: Timer, title: 'توصيل في نفس اليوم', body: 'داخل المدينة للطلبات قبل الساعة 12 ظهراً، مع إشعارات فورية للمستلم.' },

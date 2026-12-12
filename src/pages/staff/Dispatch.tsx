@@ -73,7 +73,7 @@ export default function Dispatch() {
         subtitle="اختر الشحنات الجاهزة ثم أسندها لمندوب في جولة، أو استخدم التوزيع الذكي"
         actions={
           <>
-            <Select className="w-52" value={branchId} onChange={(e) => { setBranchId(e.target.value); setSelected(new Set()); }}>
+            <Select className="min-w-0 flex-1 sm:w-52 sm:flex-none" value={branchId} onChange={(e) => { setBranchId(e.target.value); setSelected(new Set()); }}>
               {branches?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </Select>
             <Button variant="secondary" icon={<Route className="size-4" />} to="/app/runs">الجولات</Button>

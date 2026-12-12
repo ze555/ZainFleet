@@ -25,7 +25,7 @@ export default function Drivers() {
       <Card padded={false}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
           <div className="w-64"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="الاسم، الجوال، اللوحة" /></div>
-          <Select className="w-40" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <Select className="min-w-0 flex-1 sm:w-40 sm:flex-none" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">كل الحالات</option>
             {Object.entries(DRIVER_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>

@@ -25,8 +25,8 @@ export default function PrintLabels() {
   if (!rows) return <Loading />;
   const origin = window.location.origin;
   return (
-    <div className="min-h-screen bg-slate-200 py-6 print:bg-white print:py-0" dir="rtl">
-      <div className="no-print mx-auto mb-4 flex max-w-[110mm] items-center justify-between">
+    <div className="min-h-screen overflow-x-auto bg-slate-200 px-3 py-6 print:overflow-visible print:bg-white print:p-0" dir="rtl">
+      <div className="no-print mx-auto mb-4 flex max-w-[110mm] flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-slate-600">{rows.length} ملصق — مقاس 100×150 مم</span>
         <Button icon={<Printer className="size-4" />} onClick={() => window.print()}>طباعة</Button>
       </div>
