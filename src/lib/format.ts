@@ -1,5 +1,5 @@
-const LOCALE = 'ar-SA-u-ca-gregory-nu-latn';
-let currency = 'ر.س';
+const LOCALE = 'ar-LY-u-ca-gregory-nu-latn';
+let currency = 'د.ل';
 export const setCurrency = (c: string) => (currency = c || currency);
 export const getCurrency = () => currency;
 
@@ -46,7 +46,8 @@ export const telHref = (p?: string | null) => (p ? `tel:${p}` : undefined);
 export const waHref = (p?: string | null, text = '') => {
   if (!p) return undefined;
   let d = p.replace(/\D/g, '');
-  if (d.startsWith('05')) d = `966${d.slice(1)}`;
+  if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = `218${d.slice(1)}`; // Libyan local number (09x… / 021…) → +218
   return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 };
 export const mapsHref = (lat?: number | null, lng?: number | null, address?: string | null) =>

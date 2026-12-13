@@ -14,8 +14,8 @@ FROM node:22-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8080 \
-    TZ=Asia/Riyadh \
-    APP_TIMEZONE=Asia/Riyadh
+    TZ=Africa/Tripoli \
+    APP_TIMEZONE=Africa/Tripoli
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY tsconfig.json ./

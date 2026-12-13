@@ -8,7 +8,7 @@ import { Button, Field, Modal, Select, Table, Td, Th, useAction } from './ui';
 const HEADER_MAP: Record<string, string> = {
   'المرجع': 'reference', 'رقم الطلب': 'reference', reference: 'reference', order: 'reference',
   'اسم المستلم': 'recipient_name', recipient_name: 'recipient_name', name: 'recipient_name',
-  'جوال المستلم': 'recipient_phone', 'هاتف المستلم': 'recipient_phone', 'الجوال': 'recipient_phone', recipient_phone: 'recipient_phone', phone: 'recipient_phone',
+  'جوال المستلم': 'recipient_phone', 'هاتف المستلم': 'recipient_phone', 'الجوال': 'recipient_phone', 'الهاتف': 'recipient_phone', 'رقم الهاتف': 'recipient_phone', recipient_phone: 'recipient_phone', phone: 'recipient_phone',
   'المدينة': 'city', city: 'city',
   'الحي': 'recipient_district', district: 'recipient_district', recipient_district: 'recipient_district',
   'العنوان': 'recipient_address', address: 'recipient_address', recipient_address: 'recipient_address',
@@ -20,7 +20,7 @@ const HEADER_MAP: Record<string, string> = {
   'ملاحظات': 'notes', notes: 'notes',
   'تعليمات التوصيل': 'delivery_instructions', instructions: 'delivery_instructions',
   'اسم المرسل': 'sender_name', sender_name: 'sender_name',
-  'جوال المرسل': 'sender_phone', sender_phone: 'sender_phone',
+  'جوال المرسل': 'sender_phone', 'هاتف المرسل': 'sender_phone', sender_phone: 'sender_phone',
 };
 const SERVICE_ALIASES: Record<string, string> = { 'عادي': 'standard', 'سريع': 'express', 'نفس اليوم': 'same_day' };
 
@@ -66,7 +66,7 @@ export function csvToShipments(text: string) {
   return { items, unknown: headers.filter((_, i) => !keys[i]) };
 }
 
-export const TEMPLATE_CSV = '﻿المرجع,اسم المستلم,جوال المستلم,المدينة,الحي,العنوان,مبلغ التحصيل,الوزن,عدد القطع,المحتوى,الخدمة,ملاحظات\nORD-1001,محمد العتيبي,0551234567,الرياض - شمال,الملقا,شارع أنس بن مالك مبنى 12,250,1.5,1,ملابس,عادي,\nORD-1002,سارة القحطاني,0569876543,جدة,الروضة,شارع صاري بجوار مسجد الروضة,0,2,1,عطور,سريع,الاتصال قبل الوصول\n';
+export const TEMPLATE_CSV = '\ufeffالمرجع,اسم المستلم,هاتف المستلم,المدينة,الحي,العنوان,مبلغ التحصيل,الوزن,عدد القطع,المحتوى,الخدمة,ملاحظات\nORD-1001,محمد الطرابلسي,0912345678,طرابلس - غرب,حي الأندلس,شارع جرابة، عمارة 12,250,1.5,1,ملابس,عادي,\nORD-1002,أسماء المصراتي,0927654321,مصراتة,قصر أحمد,طريق طرابلس قرب الجزيرة,0,2,1,عطور,سريع,الاتصال قبل الوصول\n';
 
 export function downloadTemplate() {
   const blob = new Blob([TEMPLATE_CSV], { type: 'text/csv;charset=utf-8' });
@@ -140,7 +140,7 @@ export function ImportPanel({ endpoint, staff, onDone }: { endpoint: string; sta
       {staff && (
         <Field label="العميل / المتجر (اختياري — تُستخدم بياناته كمرسل)">
           <Select value={merchantId} onChange={(e) => setMerchantId(e.target.value)}>
-            <option value="">بدون — يجب تعبئة اسم وجوال المرسل في الملف</option>
+            <option value="">بدون — يجب تعبئة اسم وهاتف المرسل في الملف</option>
             {merchants?.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </Select>
         </Field>
@@ -149,7 +149,7 @@ export function ImportPanel({ endpoint, staff, onDone }: { endpoint: string; sta
         <>
           <div className="max-h-64 overflow-auto rounded-xl border border-slate-100">
             <Table>
-              <thead><tr><Th>#</Th><Th>المستلم</Th><Th>الجوال</Th><Th>المدينة</Th><Th>التحصيل</Th></tr></thead>
+              <thead><tr><Th>#</Th><Th>المستلم</Th><Th>الهاتف</Th><Th>المدينة</Th><Th>التحصيل</Th></tr></thead>
               <tbody>
                 {items.slice(0, 50).map((r, i) => (
                   <tr key={i}><Td>{i + 1}</Td><Td>{r.recipient_name}</Td><Td className="ltr text-right">{r.recipient_phone}</Td><Td>{r.city}</Td><Td>{r.cod_amount || '—'}</Td></tr>

@@ -56,7 +56,7 @@ interface Props {
 }
 
 /** Leaflet map with OpenStreetMap tiles, diffed markers (no flicker on live updates). */
-export default function MapView({ markers, paths = [], center = [24.7136, 46.6753], zoom = 11, className, fitKey, follow }: Props) {
+export default function MapView({ markers, paths = [], center = [32.8700, 13.1800], zoom = 11, className, fitKey, follow }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<Map<string, L.Marker>>(new Map());

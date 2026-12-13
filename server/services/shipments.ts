@@ -116,8 +116,8 @@ export async function createShipment(input: ShipmentInput, actor: AuthUser | nul
     const s = await companySettings();
     const origin = input.origin_branch_id ?? actor?.branch_id ?? null;
     // jitter missing coordinates around the zone centre so maps stay useful
-    const rLat = input.recipient_lat ?? (zone.lat != null ? zone.lat + (Math.random() - 0.5) * 0.06 : null);
-    const rLng = input.recipient_lng ?? (zone.lng != null ? zone.lng + (Math.random() - 0.5) * 0.06 : null);
+    const rLat = input.recipient_lat ?? (zone.lat != null ? zone.lat - Math.random() * 0.02 : null);
+    const rLng = input.recipient_lng ?? (zone.lng != null ? zone.lng + (Math.random() - 0.5) * 0.03 : null);
     const initial = input.initial_status === 'at_hub' ? 'at_hub' : 'created';
     const row = await one(
       `INSERT INTO shipments(

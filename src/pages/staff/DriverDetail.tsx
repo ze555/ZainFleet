@@ -46,10 +46,10 @@ export default function DriverDetail() {
         </Card>
         <Card title="البيانات">
           <div className="space-y-2.5">
-            <KV label="الجوال"><span className="ltr num">{d.phone}</span></KV>
+            <KV label="الهاتف"><span className="ltr num">{d.phone}</span></KV>
             <KV label="البريد"><span className="ltr">{d.email}</span></KV>
             <KV label="الرقم الوظيفي">{d.employee_no || '—'}</KV>
-            <KV label="الهوية">{d.national_id || '—'}</KV>
+            <KV label="الرقم الوطني">{d.national_id || '—'}</KV>
             <KV label="الرخصة">{d.license_no || '—'} {d.license_expiry && <span className={new Date(d.license_expiry) < new Date() ? 'text-rose-600' : 'text-slate-400'}>(تنتهي {date(d.license_expiry)})</span>}</KV>
             <KV label="المركبة">{d.plate ? `${d.plate} — ${VEHICLE_TYPES[d.vehicle_type as keyof typeof VEHICLE_TYPES]} ${d.vehicle_model || ''}` : '—'}</KV>
             <KV label="العمولة">{money(d.commission_per_delivery)} / تسليم</KV>

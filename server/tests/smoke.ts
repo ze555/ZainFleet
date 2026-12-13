@@ -81,21 +81,21 @@ async function main() {
 
   // ---- lifecycle ----
   const config = await call('GET', '/api/public/config');
-  const riyadhZone = (await call('GET', '/api/network/zones', { token: t.admin })).find((z: any) => z.code?.startsWith('RUH')) ?? config.zones[0];
+  const tripoliZone = (await call('GET', '/api/network/zones', { token: t.admin })).find((z: any) => z.code?.startsWith('TIP')) ?? config.zones[0];
   const me = await call('GET', '/api/auth/me', { token: t.driver });
   let shipment: any;
   let otp = '';
   await step('create shipment (staff, COD)', async () => {
     shipment = await call('POST', '/api/shipments', {
       token: t.ops,
-      body: { sender_name: 'متجر الاختبار', sender_phone: '0500000001', recipient_name: 'مستلم تجريبي', recipient_phone: '0551112233', zone_id: riyadhZone.id, recipient_address: 'حي الاختبار، شارع 1', payment_type: 'cod', cod_amount: 150, weight_kg: 2 },
+      body: { sender_name: 'متجر الاختبار', sender_phone: '0910000001', recipient_name: 'مستلم تجريبي', recipient_phone: '0921112233', zone_id: tripoliZone.id, recipient_address: 'حي الاختبار، شارع 1', payment_type: 'cod', cod_amount: 150, weight_kg: 2 },
     });
     assert(/^[A-Z]{2}\d+/.test(shipment.tracking_no), 'tracking format');
   });
   await step('public tracking masks personal data', async () => {
     const pub = await call('GET', `/api/public/track/${shipment.tracking_no}`);
     assert(pub.shipment?.status === 'created' || pub.status === 'created', 'status');
-    assert(!JSON.stringify(pub).includes('0551112233'), 'phone leaked');
+    assert(!JSON.stringify(pub).includes('0921112233'), 'phone leaked');
   });
   await step('recipient verifies phone → track token', async () => {
     const v = await call('POST', `/api/public/track/${shipment.tracking_no}/verify`, { body: { phone_last4: '2233' } });
@@ -119,12 +119,12 @@ async function main() {
     const det = await call('GET', `/api/driver/shipments/${shipment.id}`, { token: t.driver });
     assert(!('otp_code' in det), 'otp leaked to driver');
   });
-  await step('driver location ping', async () => { await call('POST', '/api/driver/location', { token: t.driver, body: { lat: 24.75, lng: 46.68, speed: 30 } }); });
+  await step('driver location ping', async () => { await call('POST', '/api/driver/location', { token: t.driver, body: { lat: 32.86, lng: 13.19, speed: 30 } }); });
   await step('deliver rejects wrong OTP', async () => {
     await call('POST', `/api/driver/shipments/${shipment.id}/deliver`, { token: t.driver, body: { method: 'otp', otp: '0000' === otp ? '1111' : '0000', cod_confirmed: true }, expect: 400 });
   });
   await step('deliver with OTP + COD', async () => {
-    const r = await call('POST', `/api/driver/shipments/${shipment.id}/deliver`, { token: t.driver, body: { method: 'otp', otp, cod_confirmed: true, lat: 24.75, lng: 46.68 } });
+    const r = await call('POST', `/api/driver/shipments/${shipment.id}/deliver`, { token: t.driver, body: { method: 'otp', otp, cod_confirmed: true, lat: 32.86, lng: 13.19 } });
     assert(r.status === 'delivered', 'not delivered');
     const d = await call('GET', `/api/shipments/${shipment.id}`, { token: t.ops });
     assert(d.cod_status === 'collected', `cod ${d.cod_status}`);
@@ -143,11 +143,11 @@ async function main() {
   let ms: any;
   await step('portal dashboard & create shipment', async () => {
     await call('GET', '/api/portal/dashboard', { token: t.merchant });
-    ms = await call('POST', '/api/portal/shipments', { token: t.merchant, body: { recipient_name: 'عميل البوابة', recipient_phone: '0559998877', zone_id: riyadhZone.id, recipient_address: 'عنوان', payment_type: 'prepaid' } });
+    ms = await call('POST', '/api/portal/shipments', { token: t.merchant, body: { recipient_name: 'عميل البوابة', recipient_phone: '0919998877', zone_id: tripoliZone.id, recipient_address: 'عنوان', payment_type: 'prepaid' } });
     assert(ms.merchant_id, 'merchant id');
   });
   await step('portal import CSV rows', async () => {
-    const r = await call('POST', '/api/portal/shipments/import', { token: t.merchant, body: { rows: [{ recipient_name: 'أ', recipient_phone: '0551231234', city: riyadhZone.name, recipient_address: 'x' }, { recipient_name: 'ب', recipient_phone: '055', city: 'مدينة غير موجودة', recipient_address: 'y' }] } });
+    const r = await call('POST', '/api/portal/shipments/import', { token: t.merchant, body: { rows: [{ recipient_name: 'أ', recipient_phone: '0911231234', city: tripoliZone.name.replace('—', ' - '), recipient_address: 'x' }, { recipient_name: 'ب', recipient_phone: '091', city: 'مدينة غير موجودة', recipient_address: 'y' }] } });
     assert(r.created.length === 1 && r.errors.length === 1, `import ${JSON.stringify(r)}`);
   });
   await step('portal cancel + pickups + tickets + finance + api key', async () => {
@@ -159,7 +159,7 @@ async function main() {
     await call('GET', '/api/portal/finance', { token: t.merchant });
     const k = await call('GET', '/api/portal/api-key', { token: t.merchant });
     assert(k.api_key, 'api key');
-    const v1 = await call('POST', '/api/v1/shipments', { headers: { 'X-API-Key': k.api_key }, body: { reference: `SMOKE-${Date.now()}`, recipient_name: 'API', recipient_phone: '0551110000', city: riyadhZone.name, recipient_address: 'api st' } });
+    const v1 = await call('POST', '/api/v1/shipments', { headers: { 'X-API-Key': k.api_key }, body: { reference: `SMOKE-${Date.now()}`, recipient_name: 'API', recipient_phone: '0921110000', city: tripoliZone.name, recipient_address: 'api st' } });
     assert(v1.tracking_no, 'v1 create');
     await call('GET', `/api/v1/shipments/${v1.tracking_no}`, { headers: { 'X-API-Key': k.api_key } });
     await call('GET', '/api/v1/zones', { headers: { 'X-API-Key': 'bad' }, expect: 401 });

@@ -26,7 +26,7 @@ export default function ProfilePanel() {
         </div>
         <div className="space-y-4">
           <Field label="الاسم"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          <Field label="الجوال"><Input dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+          <Field label="الهاتف"><Input dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
           <Button icon={<Save className="size-4" />} loading={busy} onClick={async () => { if (await run(() => patch('/auth/profile', { name, phone }), 'تم حفظ البيانات')) refresh(); }}>حفظ</Button>
         </div>
       </Card>

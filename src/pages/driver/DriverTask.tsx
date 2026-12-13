@@ -48,7 +48,7 @@ export default function DriverTask() {
           <a href={telHref(phone)} className="flex flex-col items-center gap-1 rounded-2xl bg-slate-100 py-3 text-xs font-semibold text-slate-700"><Phone className="size-5" />اتصال</a>
           <a href={waHref(phone, msg)} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-1 rounded-2xl bg-emerald-50 py-3 text-xs font-semibold text-emerald-700"><MessageCircle className="size-5" />واتساب</a>
         </div>
-        {s.recipient_phone2 && !pickup && <p className="mt-2 text-xs text-slate-500">جوال بديل: <a href={telHref(s.recipient_phone2)} className="ltr num text-brand-700">{s.recipient_phone2}</a></p>}
+        {s.recipient_phone2 && !pickup && <p className="mt-2 text-xs text-slate-500">هاتف بديل: <a href={telHref(s.recipient_phone2)} className="ltr num text-brand-700">{s.recipient_phone2}</a></p>}
       </Card>
 
       <Card>
@@ -118,7 +118,7 @@ function DeliverModal({ open, s, onClose, onDone }: { open: boolean; s: any; onC
           ))}
         </div>
         {method === 'otp' && (
-          <Field label="اطلب من المستلم رمز التحقق المرسل إلى جواله" hint="يظهر الرمز أيضاً للمستلم في صفحة التتبع بعد التحقق من رقمه">
+          <Field label="اطلب من المستلم رمز التحقق المرسل إلى هاتفه" hint="يظهر الرمز أيضاً للمستلم في صفحة التتبع بعد التحقق من رقمه">
             <Input inputMode="numeric" dir="ltr" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} className="text-center text-2xl font-bold tracking-[0.5em]" placeholder="••••" />
           </Field>
         )}

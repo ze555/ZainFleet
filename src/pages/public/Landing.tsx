@@ -267,7 +267,7 @@ function PriceCalculator() {
             <Calculator className="size-3.5" /> حاسبة الأسعار
           </span>
           <h2 className="mt-4 text-3xl font-bold text-slate-900">اعرف تكلفة شحنتك خلال ثوانٍ</h2>
-          <p className="mt-3 leading-8 text-slate-600">أسعار واضحة بدون رسوم خفية. تشمل الأسعار ضريبة القيمة المضافة، ويحصل عملاء الأعمال على خصومات حسب الحجم.</p>
+          <p className="mt-3 leading-8 text-slate-600">أسعار واضحة بالدينار الليبي بدون رسوم خفية، ويحصل عملاء الأعمال على خصومات حسب الحجم.</p>
           <div className="mt-6 grid grid-cols-3 gap-3">
             {Object.entries(SERVICE_TYPES).map(([k, v]) => (
               <div key={k} className={cx('rounded-2xl p-4 ring-1', form.service_type === k ? 'bg-brand-50 ring-brand-300' : 'bg-white ring-slate-200')}>
@@ -302,13 +302,13 @@ function PriceCalculator() {
           {res && (
             <div className="fade-up mt-5 rounded-2xl bg-surface p-4">
               <div className="flex items-center justify-between">
-                <span className="text-slate-600">الإجمالي شامل الضريبة</span>
+                <span className="text-slate-600">{Number(res.vat) > 0 ? 'الإجمالي شامل الضريبة' : 'الإجمالي'}</span>
                 <span className="num text-2xl font-bold text-brand-700">{money(res.total)}</span>
               </div>
               <div className="mt-3 space-y-1 text-sm text-slate-500">
                 <div className="flex justify-between"><span>رسوم الشحن</span><span className="num">{money(res.shipping)}</span></div>
                 {res.codFee > 0 && <div className="flex justify-between"><span>رسوم التحصيل</span><span className="num">{money(res.codFee)}</span></div>}
-                <div className="flex justify-between"><span>ضريبة القيمة المضافة</span><span className="num">{money(res.vat)}</span></div>
+                {Number(res.vat) > 0 && <div className="flex justify-between"><span>الضريبة</span><span className="num">{money(res.vat)}</span></div>}
                 <div className="flex justify-between"><span>مدة التوصيل المتوقعة</span><span>{res.slaDays === 0 ? 'نفس اليوم' : `${res.slaDays} يوم عمل`}</span></div>
               </div>
             </div>

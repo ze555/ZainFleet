@@ -99,7 +99,7 @@ export default function Shipments() {
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
           <div className="w-full min-w-0 sm:w-auto sm:min-w-60 sm:flex-1">
-            <Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="رقم التتبع، المرجع، اسم أو جوال المستلم، المرسل" />
+            <Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="رقم التتبع، المرجع، اسم أو هاتف المستلم، المرسل" />
           </div>
           <Select className="min-w-0 flex-1 sm:w-44 sm:flex-none" value={filters.zone_id} onChange={(e) => setF('zone_id', e.target.value)}>
             <option value="">كل المدن</option>

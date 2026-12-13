@@ -83,7 +83,7 @@ export default function Track() {
           <Card>
             <div className="py-10 text-center text-slate-500">
               <PackageSearch className="mx-auto mb-3 size-10 text-slate-300" />
-              أدخل رقم الشحنة الموجود في رسالة الجوال أو على ملصق الطرد
+              أدخل رقم الشحنة الموجود في رسالة الهاتف أو على ملصق الطرد
             </div>
           </Card>
         )}
@@ -279,7 +279,7 @@ function RecipientActions({ d, token, onVerified, reload }: { d: any; token: str
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Lock className="size-5" /></div>
           <div className="flex-1">
             <p className="font-semibold text-slate-800">هل أنت المستلم؟</p>
-            <p className="mt-1 text-sm text-slate-500">أدخل آخر 4 أرقام من جوالك لعرض رمز الاستلام، تأكيد الاستلام، تعديل العنوان أو الموعد، وتقييم الخدمة.</p>
+            <p className="mt-1 text-sm text-slate-500">أدخل آخر 4 أرقام من هاتفك لعرض رمز الاستلام، تأكيد الاستلام، تعديل العنوان أو الموعد، وتقييم الخدمة.</p>
             <form
               className="mt-3 flex gap-2"
               onSubmit={async (e) => {

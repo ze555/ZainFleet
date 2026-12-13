@@ -164,7 +164,7 @@ export default function StaffLayout() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="ابحث برقم التتبع، الجوال، اسم المستلم…"
+              placeholder="ابحث برقم التتبع، الهاتف، اسم المستلم…"
               className="h-10 w-full rounded-xl border-0 bg-slate-100 pr-10 pl-3 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
             />
           </form>

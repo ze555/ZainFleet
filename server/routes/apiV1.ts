@@ -6,7 +6,7 @@ import { rateLimit } from '../lib/auth.js';
 import { createShipment, quote } from '../services/shipments.js';
 import { parseShipmentInput } from './shipments.js';
 import { recordLocation } from './driver.js';
-import { STATUS_META, SERVICE_TYPES, type ShipmentStatus } from '../../shared/domain.js';
+import { STATUS_META, SERVICE_TYPES, type ShipmentStatus, zoneKey } from '../../shared/domain.js';
 
 /** Public REST API for merchants' e-commerce integrations (header: X-API-Key). */
 export const apiV1Router = Router();
@@ -51,7 +51,8 @@ apiV1Router.post(
     const m = (req as any).merchant;
     const b = { ...req.body };
     if (!b.zone_id && b.city) {
-      const z = await one('SELECT id FROM zones WHERE active AND (name=$1 OR lower(code)=lower($1))', [String(b.city).trim()]);
+      const key = zoneKey(String(b.city));
+      const z = (await q<{ id: number; name: string; code: string }>('SELECT id, name, code FROM zones WHERE active')).find((z) => zoneKey(z.name) === key || zoneKey(z.code) === key);
       if (!z) throw bad(`City "${b.city}" is not covered`);
       b.zone_id = z.id;
     }

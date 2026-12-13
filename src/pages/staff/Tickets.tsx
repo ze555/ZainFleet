@@ -60,7 +60,7 @@ function NewTicketModal({ open, onClose, onDone }: { open: boolean; onClose: () 
         <Field label="رقم الشحنة (اختياري)"><Input dir="ltr" value={f.tracking_no || ''} onChange={(e) => set('tracking_no', e.target.value)} /></Field>
         <Field label="التصنيف"><Select value={f.category} onChange={(e) => set('category', e.target.value)}>{Object.entries(TICKET_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         <Field label="اسم المتصل"><Input value={f.contact_name || ''} onChange={(e) => set('contact_name', e.target.value)} /></Field>
-        <Field label="جوال المتصل"><Input dir="ltr" value={f.contact_phone || ''} onChange={(e) => set('contact_phone', e.target.value)} /></Field>
+        <Field label="هاتف المتصل"><Input dir="ltr" value={f.contact_phone || ''} onChange={(e) => set('contact_phone', e.target.value)} /></Field>
         <Field label="الأولوية"><Select value={f.priority} onChange={(e) => set('priority', e.target.value)}>{Object.entries(TICKET_PRIORITY).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</Select></Field>
         <Field label="الموضوع" required><Input value={f.subject || ''} onChange={(e) => set('subject', e.target.value)} /></Field>
         <Field label="التفاصيل" required className="sm:col-span-2"><Textarea rows={4} value={f.body || ''} onChange={(e) => set('body', e.target.value)} /></Field>

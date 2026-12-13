@@ -70,7 +70,7 @@ export default function ShipmentDetail() {
             <Card title="المرسل">
               <div className="space-y-2.5">
                 <KV label="الاسم">{s.merchant_id ? <Link className="text-brand-700 hover:underline" to={`/app/merchants/${s.merchant_id}`}>{s.sender_name}</Link> : s.sender_name}</KV>
-                <KV label="الجوال"><PhoneLinks phone={s.sender_phone} /></KV>
+                <KV label="الهاتف"><PhoneLinks phone={s.sender_phone} /></KV>
                 <KV label="المدينة">{s.sender_city || '—'}</KV>
                 <KV label="العنوان">{s.sender_address || '—'}</KV>
               </div>
@@ -78,8 +78,8 @@ export default function ShipmentDetail() {
             <Card title="المستلم">
               <div className="space-y-2.5">
                 <KV label="الاسم">{s.recipient_name}</KV>
-                <KV label="الجوال"><PhoneLinks phone={s.recipient_phone} text={`مرحباً ${s.recipient_name}، معك ${'خدمة العملاء'} بخصوص شحنتك ${s.tracking_no}`} /></KV>
-                {s.recipient_phone2 && <KV label="جوال بديل"><PhoneLinks phone={s.recipient_phone2} /></KV>}
+                <KV label="الهاتف"><PhoneLinks phone={s.recipient_phone} text={`مرحباً ${s.recipient_name}، معك ${'خدمة العملاء'} بخصوص شحنتك ${s.tracking_no}`} /></KV>
+                {s.recipient_phone2 && <KV label="هاتف بديل"><PhoneLinks phone={s.recipient_phone2} /></KV>}
                 <KV label="المدينة">{s.zone_name} {s.recipient_district && `— ${s.recipient_district}`}</KV>
                 <KV label="العنوان">{s.recipient_address}</KV>
                 {s.delivery_instructions && <KV label="تعليمات"><span className="text-amber-700">{s.delivery_instructions}</span></KV>}
@@ -180,7 +180,7 @@ export default function ShipmentDetail() {
               {s.cod_amount > 0 && <KV label="مبلغ التحصيل"><span className="num font-bold">{money(s.cod_amount)}</span> <Badge tone={s.cod_status === 'settled' ? 'emerald' : s.cod_status === 'collected' ? 'amber' : 'slate'}>{COD_STATUS[s.cod_status as keyof typeof COD_STATUS]}</Badge></KV>}
               <KV label="رسوم الشحن">{money(s.shipping_fee)}</KV>
               {s.cod_fee > 0 && <KV label="رسوم التحصيل">{money(s.cod_fee)}</KV>}
-              <KV label="الضريبة">{money(s.vat_amount)}</KV>
+              {Number(s.vat_amount) > 0 && <KV label="الضريبة">{money(s.vat_amount)}</KV>}
               <KV label="إجمالي الرسوم"><span className="font-bold">{money(s.total_fee)}</span></KV>
               {s.settlement_id && <KV label="التسوية"><Link className="text-brand-700 hover:underline" to={`/print/settlement/${s.settlement_id}`} target="_blank">كشف #{s.settlement_id}</Link></KV>}
             </div>
@@ -309,8 +309,8 @@ function EditModal({ open, s, onClose, onDone }: { open: boolean; s: any; onClos
       footer={<Button loading={busy} disabled={!Object.keys(f).length} onClick={async () => { if (await run(() => patch(`/shipments/${s.id}`, f), 'تم حفظ التعديلات')) { setF({}); onDone(); } }}>حفظ التعديلات</Button>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="اسم المستلم"><Input value={v('recipient_name')} onChange={(e) => set('recipient_name', e.target.value)} /></Field>
-        <Field label="جوال المستلم"><Input dir="ltr" value={v('recipient_phone')} onChange={(e) => set('recipient_phone', e.target.value)} /></Field>
-        <Field label="جوال بديل"><Input dir="ltr" value={v('recipient_phone2')} onChange={(e) => set('recipient_phone2', e.target.value)} /></Field>
+        <Field label="هاتف المستلم"><Input dir="ltr" value={v('recipient_phone')} onChange={(e) => set('recipient_phone', e.target.value)} /></Field>
+        <Field label="هاتف بديل"><Input dir="ltr" value={v('recipient_phone2')} onChange={(e) => set('recipient_phone2', e.target.value)} /></Field>
         <Field label="المرجع"><Input value={v('reference')} onChange={(e) => set('reference', e.target.value)} /></Field>
         <Field label="المدينة" hint={pricingLocked ? 'لا يمكن تغييرها في هذه المرحلة' : 'يُعاد احتساب الرسوم'}>
           <Select disabled={pricingLocked} value={v('zone_id')} onChange={(e) => set('zone_id', Number(e.target.value))}>

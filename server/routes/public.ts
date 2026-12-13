@@ -134,15 +134,15 @@ publicRouter.post(
   ah(async (req, res) => {
     rateLimit(`verify:${clientIp(req)}`, 15, 10 * 60_000);
     const s = await findShipment(String(req.params.no));
-    const last4 = str(req.body, 'phone_last4', { required: true, label: 'آخر 4 أرقام من الجوال' })!.replace(/\D/g, '');
+    const last4 = str(req.body, 'phone_last4', { required: true, label: 'آخر 4 أرقام من الهاتف' })!.replace(/\D/g, '');
     const phones = [s.recipient_phone, s.recipient_phone2].filter(Boolean).map((p: string) => p.replace(/\D/g, ''));
-    if (last4.length !== 4 || !phones.some((p) => p.endsWith(last4))) throw bad('الرقم غير مطابق لجوال المستلم');
+    if (last4.length !== 4 || !phones.some((p) => p.endsWith(last4))) throw bad('الرقم غير مطابق لهاتف المستلم');
     res.json({ token: issueToken({ t: 'track', sid: s.id }, 60 * 60 * 6) });
   }),
 );
 
 function requireVerified(req: any, s: any) {
-  if (!verifiedFor(req, s)) throw new HttpError(401, 'يرجى التحقق من رقم الجوال أولاً');
+  if (!verifiedFor(req, s)) throw new HttpError(401, 'يرجى التحقق من رقم الهاتف أولاً');
 }
 
 /** Recipient confirms receipt from the tracking page (proof: verified phone + location). */

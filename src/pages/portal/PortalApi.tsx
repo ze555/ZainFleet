@@ -24,7 +24,7 @@ export default function PortalApi() {
   const key = data.api_key || '';
   return (
     <div className="space-y-5">
-      <PageHeader title="الربط البرمجي (API)" subtitle="اربط متجرك (سلة، زد، ووكومرس أو نظامك الخاص) لإنشاء الشحنات وتتبعها تلقائياً" />
+      <PageHeader title="الربط البرمجي (API)" subtitle="اربط متجرك (ووكومرس، شوبيفاي أو نظامك الخاص) لإنشاء الشحنات وتتبعها تلقائياً" />
       <Card title="مفتاح الربط">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200">
@@ -48,8 +48,8 @@ export default function PortalApi() {
           <Code>{`curl -X POST ${base}/shipments \\\n  -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" \\\n  -d '{
     "reference": "ORDER-1001",
     "recipient_name": "محمد أحمد",
-    "recipient_phone": "0551234567",
-    "city": "جدة",
+    "recipient_phone": "0912345678",
+    "city": "طرابلس — غرب",
     "recipient_district": "الروضة",
     "recipient_address": "شارع الأمير سلطان، مبنى 12",
     "cod_amount": 199,

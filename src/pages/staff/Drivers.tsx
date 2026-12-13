@@ -24,7 +24,7 @@ export default function Drivers() {
       <PageHeader title="المندوبون" subtitle={data ? `${data.filter((d) => d.active).length} مندوب نشط` : ' '} actions={can('fleet.manage') && <Button icon={<Plus className="size-4" />} onClick={() => setEdit({})}>إضافة مندوب</Button>} />
       <Card padded={false}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
-          <div className="w-64"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="الاسم، الجوال، اللوحة" /></div>
+          <div className="w-64"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="الاسم، الهاتف، اللوحة" /></div>
           <Select className="min-w-0 flex-1 sm:w-40 sm:flex-none" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">كل الحالات</option>
             {Object.entries(DRIVER_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -78,7 +78,7 @@ export function DriverFormModal({ driver, onClose, onDone }: { driver: any; onCl
     <Modal open={!!driver} onClose={onClose} size="lg" title={isNew ? 'إضافة مندوب' : `تعديل ${driver?.name || ''}`} footer={<Button loading={busy} onClick={save}>حفظ</Button>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="الاسم الكامل" required><Input value={f.name || ''} onChange={(e) => set('name', e.target.value)} /></Field>
-        <Field label="الجوال"><Input dir="ltr" value={f.phone || ''} onChange={(e) => set('phone', e.target.value)} /></Field>
+        <Field label="الهاتف"><Input dir="ltr" value={f.phone || ''} onChange={(e) => set('phone', e.target.value)} /></Field>
         {isNew && <Field label="البريد (اسم الدخول)" required><Input dir="ltr" value={f.email || ''} onChange={(e) => set('email', e.target.value)} /></Field>}
         <Field label={isNew ? 'كلمة المرور' : 'كلمة مرور جديدة'} required={isNew} hint={isNew ? '6 أحرف على الأقل' : 'اتركها فارغة لعدم التغيير'}><Input type="text" dir="ltr" value={f.password || ''} onChange={(e) => set('password', e.target.value)} /></Field>
         <Field label="الفرع">
@@ -94,7 +94,7 @@ export function DriverFormModal({ driver, onClose, onDone }: { driver: any; onCl
           </Select>
         </Field>
         <Field label="الرقم الوظيفي"><Input value={f.employee_no || ''} onChange={(e) => set('employee_no', e.target.value)} /></Field>
-        <Field label="رقم الهوية / الإقامة"><Input value={f.national_id || ''} onChange={(e) => set('national_id', e.target.value)} /></Field>
+        <Field label="الرقم الوطني / رقم الجواز"><Input value={f.national_id || ''} onChange={(e) => set('national_id', e.target.value)} /></Field>
         <Field label="رقم الرخصة"><Input value={f.license_no || ''} onChange={(e) => set('license_no', e.target.value)} /></Field>
         <Field label="انتهاء الرخصة"><Input type="date" value={f.license_expiry || ''} onChange={(e) => set('license_expiry', e.target.value)} /></Field>
         <Field label="عمولة لكل تسليم"><Input type="number" min="0" value={f.commission_per_delivery} onChange={(e) => set('commission_per_delivery', Number(e.target.value))} /></Field>

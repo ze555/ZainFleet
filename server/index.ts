@@ -23,7 +23,7 @@ import { portalRouter } from './routes/portal.js';
 import { publicRouter } from './routes/public.js';
 import { apiV1Router } from './routes/apiV1.js';
 import { adminRouter, notificationsRouter } from './routes/admin.js';
-import { seedDemo, seedAdminOnly } from './seed.js';
+import { seedDemo, seedAdminOnly, maybeReseedDemo } from './seed.js';
 import { startSimulator } from './services/simulator.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -32,14 +32,16 @@ const PORT = Number(process.env.PORT || 8080);
 
 async function main() {
   await migrate();
-  await initAuthSecret();
   const users = await one<{ n: number }>('SELECT count(*)::int n FROM users');
   if (!users?.n && process.env.SEED_DEMO !== 'false') {
     console.log('[seed] empty database — loading demo data…');
     await seedDemo();
   } else if (!users?.n) {
     await seedAdminOnly();
+  } else {
+    await maybeReseedDemo();
   }
+  await initAuthSecret();
 
   const app = express();
   app.set('trust proxy', 1);

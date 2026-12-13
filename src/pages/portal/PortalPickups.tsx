@@ -39,7 +39,7 @@ export default function PortalPickups() {
           <Field label="تاريخ الاستلام" required><Input type="date" min={today()} value={f.pickup_date} onChange={(e) => setF({ ...f, pickup_date: e.target.value })} /></Field>
           <Field label="الفترة"><Select value={f.time_window} onChange={(e) => setF({ ...f, time_window: e.target.value })}><option>9 ص – 12 م</option><option>12 م – 4 م</option><option>4 م – 8 م</option></Select></Field>
           <Field label="عدد القطع التقريبي"><Input type="number" min="1" value={f.est_pieces} onChange={(e) => setF({ ...f, est_pieces: Number(e.target.value) })} /></Field>
-          <Field label="جوال التواصل" hint="الافتراضي: جوال الحساب"><Input dir="ltr" value={f.contact_phone} onChange={(e) => setF({ ...f, contact_phone: e.target.value })} /></Field>
+          <Field label="هاتف التواصل" hint="الافتراضي: هاتف الحساب"><Input dir="ltr" value={f.contact_phone} onChange={(e) => setF({ ...f, contact_phone: e.target.value })} /></Field>
           <Field label="عنوان الاستلام" hint="اتركه فارغاً لاستخدام عنوانك المسجل" className="sm:col-span-2"><Input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
           <Field label="ملاحظات" className="sm:col-span-2"><Textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         </div>

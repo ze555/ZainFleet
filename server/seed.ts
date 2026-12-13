@@ -1,5 +1,5 @@
 /**
- * Demo data generator — realistic Saudi logistics operation (fictitious names & numbers).
+ * Demo data generator — realistic logistics operation in Tripoli and western Libya (fictitious names & numbers).
  * Run directly:  npm run seed          (only if DB is empty)
  *                npm run seed:reset    (wipes ALL data and re-seeds)
  */
@@ -12,6 +12,9 @@ import { computePrice, haversineKm, FAILURE_REASONS, type ShipmentStatus } from 
 import { DEFAULT_SETTINGS } from './services/settings.js';
 import { orderStops } from './routes/dispatch.js';
 
+/** Bump when the demo dataset changes: a demo deployment re-seeds itself once (see maybeReseedDemo). */
+export const DEMO_DATA_VERSION = 'ly-2';
+
 // ---------- deterministic PRNG ----------
 let seedState = 20261212;
 const rand = () => {
@@ -22,77 +25,107 @@ const pick = <T>(arr: readonly T[]): T => arr[Math.floor(rand() * arr.length)];
 const between = (a: number, b: number) => a + rand() * (b - a);
 const int = (a: number, b: number) => Math.floor(between(a, b + 1));
 const chance = (p: number) => rand() < p;
-const phone = () => `05${int(0, 9)}${String(int(1000000, 9999999))}`;
+// Libyan mobile numbers: 091 / 093 (Almadar) • 092 / 094 (Libyana)
+const phone = () => `09${pick([1, 1, 2, 2, 3, 4])}${String(int(1000000, 9999999))}`;
+// Libyan national number: 1 (male) / 2 (female) + birth year + 7 digits
+const nationalNo = (male = true) => `${male ? 1 : 2}${int(1975, 2003)}${int(1000000, 9999999)}`;
+// Libyan IBAN: LY + 2 check digits + 3 bank + 3 branch + 15 account digits (25 characters)
+const iban = () => `LY${int(10, 99)}${String(int(1, 30)).padStart(3, '0')}${String(int(1, 99)).padStart(3, '0')}${int(100000000, 999999999)}${int(100000, 999999)}`;
 
-const FIRST_M = ['محمد', 'عبدالله', 'فهد', 'خالد', 'سلطان', 'فيصل', 'عمر', 'يوسف', 'ماجد', 'سعود', 'تركي', 'نايف', 'بندر', 'راكان', 'عبدالرحمن', 'إبراهيم', 'حمد', 'مشاري'];
-const FIRST_F = ['نورة', 'سارة', 'ريم', 'هند', 'لمى', 'العنود', 'منيرة', 'أمل', 'جواهر', 'دانة', 'شهد', 'رهف', 'مها', 'غادة', 'لطيفة', 'أسماء'];
-const LAST = ['العتيبي', 'القحطاني', 'الدوسري', 'الشهري', 'الغامدي', 'الزهراني', 'المطيري', 'الحربي', 'العنزي', 'الشمري', 'السبيعي', 'العمري', 'البقمي', 'الأحمدي', 'الجهني', 'المالكي', 'الرشيدي', 'السهلي'];
+const FIRST_M = ['محمد', 'أحمد', 'علي', 'عبدالسلام', 'مصطفى', 'صالح', 'عمر', 'خالد', 'أسامة', 'معاذ', 'مهند', 'طارق', 'عبدالرحمن', 'إبراهيم', 'حمزة', 'عبدالحكيم', 'فرج', 'المهدي'];
+const FIRST_F = ['فاطمة', 'أسماء', 'مروة', 'هاجر', 'ريم', 'آمنة', 'خديجة', 'سارة', 'نسرين', 'رحاب', 'إيمان', 'سلمى', 'هبة', 'أميرة', 'منى', 'عائشة'];
+const LAST = ['الطرابلسي', 'المصراتي', 'الزاوي', 'الغرياني', 'الترهوني', 'الورفلي', 'الزنتاني', 'الفيتوري', 'القماطي', 'الشريف', 'الككلي', 'السويحلي', 'الجنزوري', 'التاجوري', 'بن عمران', 'القرقني', 'الشيباني', 'المغربي'];
 const personName = () => `${chance(0.5) ? pick(FIRST_M) : pick(FIRST_F)} ${pick(LAST)}`;
 
+// districts per zone (keys = zone codes; branch codes double as their city's list)
 const DISTRICTS: Record<string, string[]> = {
-  RUH: ['النرجس', 'الياسمين', 'الملقا', 'العليا', 'السليمانية', 'الروضة', 'النسيم', 'العزيزية', 'الشفا', 'طويق', 'الحمراء', 'قرطبة', 'الربوة', 'الملز', 'السويدي', 'ظهرة لبن'],
-  JED: ['الروضة', 'الشاطئ', 'السلامة', 'الحمراء', 'الصفا', 'المروة', 'أبحر الشمالية', 'النعيم', 'الفيصلية'],
-  DMM: ['الفيصلية', 'الشاطئ', 'الجلوية', 'المزروعية', 'العزيزية', 'الراكة', 'الحزام الذهبي'],
-  MKK: ['العزيزية', 'الشوقية', 'النسيم', 'العوالي', 'الزاهر', 'الرصيفة'],
-  MED: ['قباء', 'العزيزية', 'الحرة الشرقية', 'سلطانة', 'العيون'],
+  'TIP-C': ['الظهرة', 'بن عاشور', 'فشلوم', 'زاوية الدهماني', 'باب بن غشير', 'ميزران'],
+  'TIP-W': ['قرقارش', 'حي الأندلس', 'السراج', 'جنزور', 'قرجي', 'غوط الشعال', 'الدريبي'],
+  'TIP-E': ['سوق الجمعة', 'عرادة', 'تاجوراء', 'النوفليين', 'الفرناج'],
+  'TIP-S': ['أبوسليم', 'الهضبة الخضراء', 'عين زارة', 'صلاح الدين', 'طريق المطار', 'خلة الفرجان'],
+  TIP: ['الظهرة', 'بن عاشور', 'حي الأندلس', 'قرقارش', 'سوق الجمعة', 'الهضبة الخضراء', 'طريق المطار', 'السراج'],
+  ZAW: ['وسط المدينة', 'الحرشة', 'جودائم'],
+  SBR: ['وسط المدينة', 'دحمان', 'العلالقة'],
+  SRM: ['وسط المدينة'],
+  ZWR: ['وسط المدينة'],
+  AZZ: ['وسط المدينة'],
+  GHR: ['وسط المدينة', 'القواسم', 'تغسات', 'أبوغيلان'],
+  YFR: ['وسط المدينة', 'القلعة'],
+  TRH: ['وسط المدينة', 'الداوون'],
+  KMS: ['وسط المدينة', 'سوق الخميس', 'لبدة'],
+  ZLT: ['وسط المدينة', 'الدافنية'],
+  MRA: ['وسط المدينة', 'قصر أحمد', 'الزروق', 'الغيران', 'زاوية المحجوب'],
 };
-const STREETS = ['شارع الأمير سلطان', 'طريق الملك عبدالعزيز', 'شارع التحلية', 'شارع الستين', 'شارع الأمير محمد بن عبدالعزيز', 'شارع عثمان بن عفان', 'شارع 18', 'شارع الخليج', 'طريق الملك فهد'];
-const CONTENTS = ['ملابس', 'عطور', 'جوال وإكسسوارات', 'أدوية ومستلزمات', 'كتب', 'ألعاب أطفال', 'أدوات منزلية', 'حلويات وهدايا', 'مستحضرات تجميل', 'أحذية', 'إلكترونيات', 'مستندات'];
+const TRIPOLI_STREETS = ['شارع عمر المختار', 'شارع الجمهورية', 'طريق الشط', 'شارع النصر', 'طريق المطار', 'شارع الجرابة', 'شارع بن عاشور', 'شارع ميزران', 'طريق السكة', 'شارع الزاوية', 'شارع الاستقلال'];
+const TOWN_STREETS = ['الشارع الرئيسي', 'الطريق الساحلي', 'شارع عمر المختار', 'شارع الجمهورية', 'شارع المدارس'];
+/** A street that exists in the kind of place (Tripoli zones / branch TIP get Tripoli streets). */
+const street = (code: string, avoid?: string) => pick((code === 'TIP' || code.startsWith('TIP-') ? TRIPOLI_STREETS : TOWN_STREETS).filter((x) => x !== avoid));
+const CONTENTS = ['ملابس', 'عطور', 'هواتف وإكسسوارات', 'أدوية ومستلزمات', 'كتب', 'ألعاب أطفال', 'أدوات منزلية', 'حلويات وهدايا', 'مستحضرات تجميل', 'أحذية', 'إلكترونيات', 'مستندات'];
 
+// Coordinates are kept inland (the coast lies to the north of every point).
 const BRANCHES = [
-  { code: 'RUH', name: 'مركز الرياض الرئيسي', city: 'الرياض', type: 'hub', lat: 24.7136, lng: 46.6753, address: 'الرياض — حي السلي، المنطقة الصناعية الثانية', manager: 'م. فهد الدوسري' },
-  { code: 'JED', name: 'فرع جدة', city: 'جدة', type: 'branch', lat: 21.5433, lng: 39.1728, address: 'جدة — حي الخمرة، طريق الليث', manager: 'أ. ماجد الغامدي' },
-  { code: 'DMM', name: 'فرع الدمام', city: 'الدمام', type: 'branch', lat: 26.3927, lng: 50.0291, address: 'الدمام — المدينة الصناعية الثانية', manager: 'أ. نايف الشمري' },
-  { code: 'MKK', name: 'فرع مكة المكرمة', city: 'مكة المكرمة', type: 'branch', lat: 21.4225, lng: 39.8262, address: 'مكة — حي الششة', manager: 'أ. عمر المالكي' },
-  { code: 'MED', name: 'فرع المدينة المنورة', city: 'المدينة المنورة', type: 'branch', lat: 24.4672, lng: 39.6111, address: 'المدينة — طريق الملك عبدالله', manager: 'أ. يوسف الجهني' },
+  { code: 'TIP', name: 'مركز طرابلس الرئيسي', city: 'طرابلس', type: 'hub', lat: 32.8290, lng: 13.1780, area: '021', address: 'طرابلس — طريق المطار، المنطقة الصناعية', manager: 'م. عبدالسلام القماطي' },
+  { code: 'ZAW', name: 'فرع الزاوية', city: 'الزاوية', type: 'branch', lat: 32.7470, lng: 12.7320, area: '023', address: 'الزاوية — الطريق الساحلي، قرب الجزيرة', manager: 'أ. أسامة الزاوي' },
+  { code: 'MRA', name: 'فرع مصراتة', city: 'مصراتة', type: 'branch', lat: 32.3580, lng: 15.0820, area: '051', address: 'مصراتة — طريق طرابلس، المنطقة الصناعية', manager: 'أ. مهند السويحلي' },
+  { code: 'GHR', name: 'فرع غريان', city: 'غريان', type: 'branch', lat: 32.1700, lng: 13.0200, area: '041', address: 'غريان — الطريق العام، وسط المدينة', manager: 'أ. عمر الغرياني' },
+  { code: 'KMS', name: 'فرع الخمس', city: 'الخمس', type: 'branch', lat: 32.6420, lng: 14.2580, area: '031', address: 'الخمس — الطريق الساحلي، مدخل المدينة الغربي', manager: 'أ. صالح الترهوني' },
 ] as const;
 
+// base prices in Libyan dinars; r = scatter radius in degrees around the zone centre
 const ZONES = [
-  { code: 'RUH-N', name: 'الرياض — شمال', region: 'الرياض', branch: 'RUH', lat: 24.8150, lng: 46.6400, base: 20, sla: 1, w: 16, d: 'RUH' },
-  { code: 'RUH-S', name: 'الرياض — جنوب', region: 'الرياض', branch: 'RUH', lat: 24.5900, lng: 46.7200, base: 20, sla: 1, w: 10, d: 'RUH' },
-  { code: 'RUH-E', name: 'الرياض — شرق', region: 'الرياض', branch: 'RUH', lat: 24.7600, lng: 46.8000, base: 20, sla: 1, w: 12, d: 'RUH' },
-  { code: 'RUH-W', name: 'الرياض — غرب', region: 'الرياض', branch: 'RUH', lat: 24.6600, lng: 46.5800, base: 20, sla: 1, w: 9, d: 'RUH' },
-  { code: 'JED', name: 'جدة', region: 'مكة المكرمة', branch: 'JED', lat: 21.5600, lng: 39.1800, base: 28, sla: 2, w: 12, d: 'JED' },
-  { code: 'MKK', name: 'مكة المكرمة', region: 'مكة المكرمة', branch: 'MKK', lat: 21.4000, lng: 39.8500, base: 28, sla: 2, w: 6, d: 'MKK' },
-  { code: 'TIF', name: 'الطائف', region: 'مكة المكرمة', branch: 'MKK', lat: 21.2703, lng: 40.4158, base: 32, sla: 3, w: 3, d: 'MKK' },
-  { code: 'DMM', name: 'الدمام', region: 'الشرقية', branch: 'DMM', lat: 26.4207, lng: 50.0888, base: 28, sla: 2, w: 8, d: 'DMM' },
-  { code: 'KHB', name: 'الخبر', region: 'الشرقية', branch: 'DMM', lat: 26.2794, lng: 50.2083, base: 28, sla: 2, w: 5, d: 'DMM' },
-  { code: 'MED', name: 'المدينة المنورة', region: 'المدينة المنورة', branch: 'MED', lat: 24.4700, lng: 39.6100, base: 30, sla: 2, w: 5, d: 'MED' },
-  { code: 'QSM', name: 'بريدة (القصيم)', region: 'القصيم', branch: 'RUH', lat: 26.3260, lng: 43.9750, base: 32, sla: 3, w: 3, d: 'RUH' },
-  { code: 'AHB', name: 'أبها', region: 'عسير', branch: 'JED', lat: 18.2164, lng: 42.5053, base: 35, sla: 4, w: 2, d: 'JED' },
+  { code: 'TIP-C', name: 'طرابلس — المركز', region: 'طرابلس', branch: 'TIP', lat: 32.8750, lng: 13.1950, r: 0.018, base: 10, sla: 1, w: 14 },
+  { code: 'TIP-W', name: 'طرابلس — غرب', region: 'طرابلس', branch: 'TIP', lat: 32.8350, lng: 13.0900, r: 0.020, base: 10, sla: 1, w: 12 },
+  { code: 'TIP-E', name: 'طرابلس — شرق', region: 'طرابلس', branch: 'TIP', lat: 32.8580, lng: 13.2700, r: 0.025, base: 10, sla: 1, w: 11 },
+  { code: 'TIP-S', name: 'طرابلس — جنوب', region: 'طرابلس', branch: 'TIP', lat: 32.8200, lng: 13.2000, r: 0.025, base: 10, sla: 1, w: 10 },
+  { code: 'ZAW', name: 'الزاوية', region: 'الزاوية', branch: 'ZAW', lat: 32.7470, lng: 12.7320, r: 0.012, base: 15, sla: 1, w: 7 },
+  { code: 'SRM', name: 'صرمان', region: 'الزاوية', branch: 'ZAW', lat: 32.7480, lng: 12.5720, r: 0.008, base: 15, sla: 2, w: 3 },
+  { code: 'SBR', name: 'صبراتة', region: 'الزاوية', branch: 'ZAW', lat: 32.7760, lng: 12.4900, r: 0.008, base: 15, sla: 2, w: 3 },
+  { code: 'ZWR', name: 'زوارة', region: 'النقاط الخمس', branch: 'ZAW', lat: 32.9180, lng: 12.0900, r: 0.008, base: 20, sla: 2, w: 2 },
+  { code: 'AZZ', name: 'العزيزية', region: 'الجفارة', branch: 'TIP', lat: 32.5300, lng: 13.0200, r: 0.010, base: 15, sla: 1, w: 3 },
+  { code: 'GHR', name: 'غريان', region: 'الجبل الغربي', branch: 'GHR', lat: 32.1700, lng: 13.0200, r: 0.012, base: 20, sla: 2, w: 4 },
+  { code: 'YFR', name: 'يفرن', region: 'الجبل الغربي', branch: 'GHR', lat: 32.0630, lng: 12.5270, r: 0.008, base: 25, sla: 3, w: 2 },
+  { code: 'TRH', name: 'ترهونة', region: 'المرقب', branch: 'KMS', lat: 32.4350, lng: 13.6340, r: 0.010, base: 18, sla: 2, w: 2 },
+  { code: 'KMS', name: 'الخمس', region: 'المرقب', branch: 'KMS', lat: 32.6350, lng: 14.2580, r: 0.010, base: 18, sla: 2, w: 4 },
+  { code: 'ZLT', name: 'زليتن', region: 'المرقب', branch: 'KMS', lat: 32.4560, lng: 14.5650, r: 0.010, base: 20, sla: 2, w: 3 },
+  { code: 'MRA', name: 'مصراتة', region: 'مصراتة', branch: 'MRA', lat: 32.3580, lng: 15.0820, r: 0.015, base: 25, sla: 2, w: 6 },
 ];
 
 const MERCHANTS = [
-  { name: 'متجر أناقة للأزياء', contact: 'ريم العتيبي', city: 'الرياض', branch: 'RUH', disc: 10, content: 'ملابس', cod: 0.75 },
-  { name: 'بيت العود والعطور', contact: 'سلطان القحطاني', city: 'الرياض', branch: 'RUH', disc: 8, content: 'عطور', cod: 0.6 },
-  { name: 'تقنية بلس للإلكترونيات', contact: 'فيصل الشهري', city: 'جدة', branch: 'JED', disc: 12, content: 'إلكترونيات', cod: 0.5 },
-  { name: 'صيدلية الشفاء أونلاين', contact: 'أمل الحربي', city: 'الرياض', branch: 'RUH', disc: 5, content: 'أدوية ومستلزمات', cod: 0.3 },
-  { name: 'حلويات السعادة', contact: 'خالد الزهراني', city: 'جدة', branch: 'JED', disc: 0, content: 'حلويات وهدايا', cod: 0.4 },
-  { name: 'مكتبة المعرفة', contact: 'عبدالله الدوسري', city: 'الدمام', branch: 'DMM', disc: 5, content: 'كتب', cod: 0.5 },
-  { name: 'عالم الأطفال', contact: 'هند المطيري', city: 'الرياض', branch: 'RUH', disc: 7, content: 'ألعاب أطفال', cod: 0.7 },
-  { name: 'منزل وديكور', contact: 'تركي العنزي', city: 'الدمام', branch: 'DMM', disc: 6, content: 'أدوات منزلية', cod: 0.65 },
+  { name: 'متجر أناقة للأزياء', contact: 'مروة الطرابلسي', city: 'طرابلس', branch: 'TIP', disc: 10, content: 'ملابس', cod: 0.75 },
+  { name: 'دار العود للعطور', contact: 'عبدالسلام القماطي', city: 'طرابلس', branch: 'TIP', disc: 8, content: 'عطور', cod: 0.6 },
+  { name: 'تقنية بلس للإلكترونيات', contact: 'مصطفى السويحلي', city: 'مصراتة', branch: 'MRA', disc: 12, content: 'إلكترونيات', cod: 0.5 },
+  { name: 'صيدلية الشفاء أونلاين', contact: 'آمنة الككلي', city: 'طرابلس', branch: 'TIP', disc: 5, content: 'أدوية ومستلزمات', cod: 0.3 },
+  { name: 'حلويات المدينة القديمة', contact: 'خالد الزاوي', city: 'الزاوية', branch: 'ZAW', disc: 0, content: 'حلويات وهدايا', cod: 0.4 },
+  { name: 'مكتبة المعرفة', contact: 'علي الغرياني', city: 'غريان', branch: 'GHR', disc: 5, content: 'كتب', cod: 0.5 },
+  { name: 'عالم الأطفال', contact: 'هاجر الفيتوري', city: 'طرابلس', branch: 'TIP', disc: 7, content: 'ألعاب أطفال', cod: 0.7 },
+  { name: 'منزل وديكور', contact: 'طارق المغربي', city: 'الخمس', branch: 'KMS', disc: 6, content: 'أدوات منزلية', cod: 0.65 },
 ];
 
 const DRIVERS = [
-  { name: 'أحمد الشمري', branch: 'RUH', vehicle: 'van' }, { name: 'ناصر العتيبي', branch: 'RUH', vehicle: 'van' },
-  { name: 'سعد القحطاني', branch: 'RUH', vehicle: 'motorcycle' }, { name: 'ياسر الدوسري', branch: 'RUH', vehicle: 'car' },
-  { name: 'بدر المطيري', branch: 'RUH', vehicle: 'van' }, { name: 'حسن العمري', branch: 'RUH', vehicle: 'motorcycle' },
-  { name: 'وليد الغامدي', branch: 'JED', vehicle: 'van' }, { name: 'طارق الزهراني', branch: 'JED', vehicle: 'car' },
-  { name: 'منصور الحربي', branch: 'JED', vehicle: 'motorcycle' }, { name: 'زياد الشهري', branch: 'DMM', vehicle: 'van' },
-  { name: 'مازن السهلي', branch: 'DMM', vehicle: 'car' }, { name: 'عادل المالكي', branch: 'MKK', vehicle: 'van' },
-  { name: 'رامي البقمي', branch: 'MKK', vehicle: 'car' }, { name: 'هشام الجهني', branch: 'MED', vehicle: 'van' },
-  { name: 'سامي الرشيدي', branch: 'RUH', vehicle: 'truck' },
+  { name: 'أحمد الورفلي', branch: 'TIP', vehicle: 'van' }, { name: 'محمد الجنزوري', branch: 'TIP', vehicle: 'van' },
+  { name: 'علي التاجوري', branch: 'TIP', vehicle: 'motorcycle' }, { name: 'معاذ الشريف', branch: 'TIP', vehicle: 'car' },
+  { name: 'حمزة بن عمران', branch: 'TIP', vehicle: 'van' }, { name: 'عبدالحكيم القرقني', branch: 'TIP', vehicle: 'motorcycle' },
+  { name: 'فرج الزاوي', branch: 'ZAW', vehicle: 'van' }, { name: 'إبراهيم الشيباني', branch: 'ZAW', vehicle: 'car' },
+  { name: 'المهدي الزنتاني', branch: 'ZAW', vehicle: 'motorcycle' }, { name: 'أسامة المصراتي', branch: 'MRA', vehicle: 'van' },
+  { name: 'طارق السويحلي', branch: 'MRA', vehicle: 'car' }, { name: 'صالح الغرياني', branch: 'GHR', vehicle: 'van' },
+  { name: 'عمر الفيتوري', branch: 'GHR', vehicle: 'car' }, { name: 'خالد الترهوني', branch: 'KMS', vehicle: 'van' },
+  { name: 'مصطفى الككلي', branch: 'TIP', vehicle: 'truck' },
 ];
 
 const STAFF = [
-  { name: 'مدير النظام', email: 'admin@zainfleet.demo', role: 'admin', pass: 'Admin@123', branch: 'RUH' },
-  { name: 'فهد الدوسري', email: 'ops@zainfleet.demo', role: 'manager', pass: 'Manager@123', branch: 'RUH' },
-  { name: 'لمى السبيعي', email: 'dispatch@zainfleet.demo', role: 'dispatcher', pass: 'Dispatch@123', branch: 'RUH' },
-  { name: 'إبراهيم الأحمدي', email: 'warehouse@zainfleet.demo', role: 'warehouse', pass: 'Warehouse@123', branch: 'RUH' },
-  { name: 'مشاري الغامدي', email: 'warehouse.jed@zainfleet.demo', role: 'warehouse', pass: 'Warehouse@123', branch: 'JED' },
-  { name: 'منيرة العمري', email: 'finance@zainfleet.demo', role: 'accountant', pass: 'Finance@123', branch: 'RUH' },
-  { name: 'دانة الحربي', email: 'support@zainfleet.demo', role: 'support', pass: 'Support@123', branch: 'RUH' },
+  { name: 'مدير النظام', email: 'admin@zainfleet.demo', role: 'admin', pass: 'Admin@123', branch: 'TIP' },
+  { name: 'عبدالسلام القماطي', email: 'ops@zainfleet.demo', role: 'manager', pass: 'Manager@123', branch: 'TIP' },
+  { name: 'ريم الطرابلسي', email: 'dispatch@zainfleet.demo', role: 'dispatcher', pass: 'Dispatch@123', branch: 'TIP' },
+  { name: 'إبراهيم المغربي', email: 'warehouse@zainfleet.demo', role: 'warehouse', pass: 'Warehouse@123', branch: 'TIP' },
+  { name: 'أسامة الزاوي', email: 'warehouse.zaw@zainfleet.demo', role: 'warehouse', pass: 'Warehouse@123', branch: 'ZAW' },
+  { name: 'نسرين الشريف', email: 'finance@zainfleet.demo', role: 'accountant', pass: 'Finance@123', branch: 'TIP' },
+  { name: 'هبة الككلي', email: 'support@zainfleet.demo', role: 'support', pass: 'Support@123', branch: 'TIP' },
 ] as const;
+const DISPATCHER_NAME = STAFF[2].name;
+const SUPPORT_NAME = STAFF[6].name;
+
+/** A point near a zone centre, biased inland (south) so it never lands in the sea. */
+const scatter = (z: { lat: number; lng: number; r: number }) => ({ lat: z.lat + between(-z.r, z.r * 0.3), lng: z.lng + between(-z.r, z.r) });
 
 export async function seedDemo(opts: { reset?: boolean } = {}) {
   const client = await pool.connect();
@@ -103,6 +136,7 @@ export async function seedDemo(opts: { reset?: boolean } = {}) {
         shipments, shipment_events, location_pings, tickets, ticket_messages, notifications, message_log, audit_log, counters RESTART IDENTITY CASCADE`);
     }
     await seed(client);
+    await client.query(`INSERT INTO settings(key, value) VALUES ('demo_data_version', $1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(DEMO_DATA_VERSION)]);
     await client.query('COMMIT');
     console.log('[seed] demo data loaded ✔');
   } catch (e) {
@@ -111,6 +145,20 @@ export async function seedDemo(opts: { reset?: boolean } = {}) {
   } finally {
     client.release();
   }
+}
+
+/**
+ * Demo deployments only: when the bundled demo dataset changed (DEMO_DATA_VERSION), wipe and reload it once.
+ * Never runs when SEED_DEMO=false or DEMO_MODE=false, nor on a system without the demo administrator.
+ */
+export async function maybeReseedDemo() {
+  if (process.env.SEED_DEMO === 'false' || process.env.DEMO_MODE === 'false') return;
+  const demo = (await pool.query(`SELECT 1 FROM users WHERE email='admin@zainfleet.demo' LIMIT 1`)).rowCount;
+  if (!demo) return;
+  const v = (await pool.query(`SELECT value FROM settings WHERE key='demo_data_version'`)).rows[0]?.value;
+  if (v === DEMO_DATA_VERSION) return;
+  console.log(`[seed] demo dataset updated (${v ?? 'none'} → ${DEMO_DATA_VERSION}) — reloading demo data…`);
+  await seedDemo({ reset: true });
 }
 
 /** Production bootstrap: an empty system with company settings and one administrator. */
@@ -132,7 +180,7 @@ async function seed(c: pg.PoolClient) {
   const branchGeo: Record<string, { lat: number; lng: number }> = {};
   for (const b of BRANCHES) {
     const r = await ins(`INSERT INTO branches(code,name,city,type,address,phone,manager_name,lat,lng) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [
-      b.code, b.name, b.city, b.type, b.address, `01${int(1000000, 9999999)}`, b.manager, b.lat, b.lng,
+      b.code, b.name, b.city, b.type, b.address, `${b.area}${int(3300000, 4899999)}`, b.manager, b.lat, b.lng,
     ]);
     branchId[b.code] = r.id;
     branchGeo[b.code] = { lat: b.lat, lng: b.lng };
@@ -141,10 +189,10 @@ async function seed(c: pg.PoolClient) {
   for (const z of ZONES) {
     const r = await ins(
       `INSERT INTO zones(code,name,region,branch_id,base_price,included_kg,per_kg,express_extra,same_day_extra,cod_fee_pct,cod_fee_min,sla_days,lat,lng)
-       VALUES ($1,$2,$3,$4,$5,3,3,15,$6,1.5,5,$7,$8,$9) RETURNING *`,
-      [z.code, z.name, z.region, branchId[z.branch], z.base, z.branch === 'RUH' && z.region === 'الرياض' ? 25 : 40, z.sla, z.lat, z.lng],
+       VALUES ($1,$2,$3,$4,$5,3,2,10,$6,1.5,3,$7,$8,$9) RETURNING *`,
+      [z.code, z.name, z.region, branchId[z.branch], z.base, z.region === 'طرابلس' ? 15 : 25, z.sla, z.lat, z.lng],
     );
-    zoneRows.push({ ...r, w: z.w, d: z.d, branchCode: z.branch });
+    zoneRows.push({ ...r, w: z.w, r: z.r, branchCode: z.branch });
   }
   const zoneWeighted = zoneRows.flatMap((z) => Array(z.w).fill(z));
 
@@ -157,16 +205,16 @@ async function seed(c: pg.PoolClient) {
     staffIds[s.email] = r.id;
   }
   const dispatcherId = staffIds['dispatch@zainfleet.demo'];
-  const warehouseIds: Record<string, number> = { RUH: staffIds['warehouse@zainfleet.demo'], JED: staffIds['warehouse.jed@zainfleet.demo'] };
+  const warehouseIds: Record<string, number> = { TIP: staffIds['warehouse@zainfleet.demo'], ZAW: staffIds['warehouse.zaw@zainfleet.demo'] };
 
   // ---------- fleet ----------
-  const MODELS: Record<string, string[]> = { van: ['هيونداي H1', 'تويوتا هايس', 'فورد ترانزيت'], car: ['تويوتا يارس', 'هيونداي أكسنت'], motorcycle: ['هوندا CB150', 'ياماها YBR'], truck: ['إيسوزو NPR'] };
+  const MODELS: Record<string, string[]> = { van: ['هيونداي H1', 'تويوتا هايس', 'كيا بونجو'], car: ['هيونداي أكسنت', 'كيا ريو'], motorcycle: ['هوندا CB150', 'ياماها YBR'], truck: ['إيسوزو NPR'] };
   const CAP: Record<string, number> = { van: 900, car: 250, motorcycle: 40, truck: 3500 };
   const drivers: { id: number; branch: string; name: string; vehicleId: number }[] = [];
   const pwd = hashPassword('Driver@123');
   for (let i = 0; i < DRIVERS.length; i++) {
     const d = DRIVERS[i];
-    const plate = `${pick(['أ ب ج', 'د ر س', 'ط ع ق', 'ل م ن', 'ه و ي'])} ${int(1000, 9999)}`;
+    const plate = `${int(1, 99)}-${int(100000, 999999)}`;
     const v = await ins(
       `INSERT INTO vehicles(plate,type,model,year,color,capacity_kg,branch_id,status,odometer_km,insurance_expiry,license_expiry,last_service_at)
        VALUES ($1,$2,$3,$4,'أبيض',$5,$6,'active',$7,$8,$9,$10) RETURNING id`,
@@ -180,15 +228,15 @@ async function seed(c: pg.PoolClient) {
     await c.query(
       `INSERT INTO drivers(user_id,branch_id,vehicle_id,employee_no,national_id,license_no,license_expiry,status,commission_per_delivery,last_lat,last_lng,last_seen_at,location_source)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'simulator')`,
-      [u.id, branchId[d.branch], v.id, `EMP-${1001 + i}`, `1${int(100000000, 999999999)}`, `DL-${int(100000, 999999)}`, isoDate(addDays(now, int(60, 900))),
-        i % 7 === 6 ? 'offline' : 'available', d.vehicle === 'motorcycle' ? 6 : 8, g.lat + between(-0.01, 0.01), g.lng + between(-0.01, 0.01), addMinutes(now, -int(1, 50))],
+      [u.id, branchId[d.branch], v.id, `EMP-${1001 + i}`, nationalNo(), `DL-${int(100000, 999999)}`, isoDate(addDays(now, int(60, 900))),
+        i % 7 === 6 ? 'offline' : 'available', d.vehicle === 'motorcycle' ? 6 : 8, g.lat + between(-0.008, 0.002), g.lng + between(-0.008, 0.008), addMinutes(now, -int(1, 50))],
     );
     drivers.push({ id: u.id, branch: d.branch, name: d.name, vehicleId: v.id });
   }
   // spare vehicles
-  for (const [type, br, status] of [['van', 'RUH', 'maintenance'], ['truck', 'JED', 'active'], ['car', 'DMM', 'inactive']] as const) {
+  for (const [type, br, status] of [['van', 'TIP', 'maintenance'], ['truck', 'ZAW', 'active'], ['car', 'MRA', 'inactive']] as const) {
     await c.query(`INSERT INTO vehicles(plate,type,model,year,color,capacity_kg,branch_id,status,odometer_km,insurance_expiry) VALUES ($1,$2,$3,2022,'أبيض',$4,$5,$6,$7,$8)`, [
-      `ح ص ك ${int(1000, 9999)}`, type, pick(MODELS[type]), CAP[type], branchId[br], status, int(30000, 90000), isoDate(addDays(now, status === 'maintenance' ? 12 : 200)),
+      `${int(1, 99)}-${int(100000, 999999)}`, type, pick(MODELS[type]), CAP[type], branchId[br], status, int(30000, 90000), isoDate(addDays(now, status === 'maintenance' ? 12 : 200)),
     ]);
   }
   const driversOf = (code: string) => drivers.filter((d) => d.branch === code);
@@ -201,9 +249,9 @@ async function seed(c: pg.PoolClient) {
     const r = await ins(
       `INSERT INTO merchants(code,name,contact_name,phone,email,city,address,lat,lng,discount_pct,settlement_cycle,bank_name,iban,api_key,created_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
-      [`M-${String(i + 1).padStart(4, '0')}`, m.name, m.contact, phone(), `store${i + 1}@merchant.demo`, m.city, `${m.city} — ${pick(DISTRICTS[m.branch])}، ${pick(STREETS)}`,
-        g.lat + between(-0.06, 0.06), g.lng + between(-0.06, 0.06), m.disc, pick(['weekly', 'weekly', 'biweekly', 'monthly']), pick(['البنك الأهلي', 'مصرف الراجحي', 'بنك الرياض', 'البنك العربي']),
-        `SA${int(10, 99)}8000${String(int(100000000, 999999999))}${String(int(100000000, 999999999))}`.slice(0, 24), `zf_live_demo${String(i + 1).padStart(2, '0')}${'x'.repeat(20)}`,
+      [`M-${String(i + 1).padStart(4, '0')}`, m.name, m.contact, phone(), `store${i + 1}@merchant.demo`, m.city, (() => { const d = pick(DISTRICTS[m.branch]); return `${m.city} — ${d}، ${street(m.branch, d)}`; })(),
+        g.lat + between(-0.012, 0.004), g.lng + between(-0.012, 0.012), m.disc, pick(['weekly', 'weekly', 'biweekly', 'monthly']), pick(['مصرف الجمهورية', 'مصرف الوحدة', 'مصرف التجارة والتنمية', 'المصرف التجاري الوطني', 'مصرف الصحارى', 'مصرف شمال أفريقيا']),
+        iban(), `zf_live_demo${String(i + 1).padStart(2, '0')}${'x'.repeat(20)}`,
         addDays(now, -int(90, 400))],
     );
     merchants.push({ ...r, branch: m.branch, content: m.content, codRate: m.cod });
@@ -256,10 +304,10 @@ async function seed(c: pg.PoolClient) {
   for (const p of plans) {
     const merchant = chance(0.88) ? pick(merchants) : null;
     let zone = pick(zoneWeighted);
-    if (p.live === 'ofd' || p.live === 'planned') zone = pick(zoneRows.filter((z) => ['RUH-N', 'RUH-E', 'RUH-S', 'RUH-W', 'JED', 'DMM'].includes(z.code)));
+    if (p.live === 'ofd' || p.live === 'planned') zone = pick(zoneRows.filter((z) => ['TIP-C', 'TIP-W', 'TIP-E', 'TIP-S', 'ZAW', 'MRA'].includes(z.code)));
     if (p.live === 'pickup') zone = pick(zoneWeighted);
     if (p.final === 'in_transit' && merchant) zone = pick(zoneRows.filter((z) => z.branchCode !== merchant.branch));
-    const originCode: string = merchant ? merchant.branch : pick(['RUH', 'RUH', 'JED', 'DMM']);
+    const originCode: string = merchant ? merchant.branch : pick(['TIP', 'TIP', 'ZAW', 'MRA']);
     const destCode: string = zone.branchCode;
     const createdAt = setTime(addDays(now, -p.daysAgo), int(8, 19), int(0, 59));
     if (p.daysAgo === 0 && createdAt > now) createdAt.setTime(now.getTime() - int(10, 240) * 60000);
@@ -269,24 +317,23 @@ async function seed(c: pg.PoolClient) {
     const weight = Math.round(between(0.3, 8) * 10) / 10;
     const price = computePrice({
       basePrice: zone.base_price, perKg: zone.per_kg, includedKg: zone.included_kg, expressExtra: zone.express_extra, sameDayExtra: zone.same_day_extra,
-      codFeePct: zone.cod_fee_pct, codFeeMin: zone.cod_fee_min, weightKg: weight, service, codAmount: cod, discountPct: merchant?.discount_pct || 0, vatPct: 15,
+      codFeePct: zone.cod_fee_pct, codFeeMin: zone.cod_fee_min, weightKg: weight, service, codAmount: cod, discountPct: merchant?.discount_pct || 0, vatPct: DEFAULT_SETTINGS.vat_pct,
     });
     const recipient = personName();
-    const rLat = zone.lat + between(-0.045, 0.045);
-    const rLng = zone.lng + between(-0.045, 0.045);
+    const { lat: rLat, lng: rLng } = scatter({ lat: zone.lat, lng: zone.lng, r: zone.r });
     const sla = service === 'express' ? 1 : service === 'same_day' ? 0 : zone.sla_days + (originCode !== destCode ? 1 : 0);
     const expected = isoDate(addDays(createdAt, sla));
-    const district = pick(DISTRICTS[zone.d]);
+    const district = pick(DISTRICTS[zone.code]);
     const tracking = await generateTrackingNo(c, DEFAULT_SETTINGS.tracking_prefix);
     const sender = merchant
       ? { name: merchant.name, phone: merchant.phone, city: merchant.city, address: merchant.address, lat: merchant.lat, lng: merchant.lng }
-      : { name: personName(), phone: phone(), city: BRANCHES.find((b) => b.code === originCode)!.city, address: `${pick(DISTRICTS[originCode])}، ${pick(STREETS)}`, lat: branchGeo[originCode].lat + between(-0.05, 0.05), lng: branchGeo[originCode].lng + between(-0.05, 0.05) };
+      : { name: personName(), phone: phone(), city: BRANCHES.find((b) => b.code === originCode)!.city, address: (() => { const d = pick(DISTRICTS[originCode]); return `${d}، ${street(originCode, d)}`; })(), lat: branchGeo[originCode].lat + between(-0.012, 0.004), lng: branchGeo[originCode].lng + between(-0.012, 0.012) };
 
     // ---- walk through the lifecycle and build events ----
     let t = new Date(createdAt);
     const step = (minMin: number, maxMin: number) => (t = addMinutes(t, int(minMin, maxMin)));
-    const destDrivers = driversOf(destCode).length ? driversOf(destCode) : driversOf('RUH');
-    const originDrivers = driversOf(originCode).length ? driversOf(originCode) : driversOf('RUH');
+    const destDrivers = driversOf(destCode).length ? driversOf(destCode) : driversOf('TIP');
+    const originDrivers = driversOf(originCode).length ? driversOf(originCode) : driversOf('TIP');
     const pickupDriver = pick(originDrivers);
     const deliveryDriver = pick(destDrivers);
     const sEvents: [string, Date, any][] = [];
@@ -312,7 +359,7 @@ async function seed(c: pg.PoolClient) {
         return;
       }
       step(60, 240);
-      push('pickup_assigned', { user: dispatcherId, actor: 'لمى السبيعي', pub: true, desc: `تم تعيين المندوب ${pickupDriver.name} لاستلام الشحنة` });
+      push('pickup_assigned', { user: dispatcherId, actor: DISPATCHER_NAME, pub: true, desc: `تم تعيين المندوب ${pickupDriver.name} لاستلام الشحنة` });
       step(40, 200);
       status = 'picked_up';
       pickedAt = new Date(t);
@@ -339,7 +386,7 @@ async function seed(c: pg.PoolClient) {
       status = 'out_for_delivery';
       driverId = deliveryDriver.id;
       ofdAt = new Date(t);
-      push('out_for_delivery', { user: dispatcherId, actor: 'لمى السبيعي', desc: `الشحنة مع المندوب ${deliveryDriver.name}` });
+      push('out_for_delivery', { user: dispatcherId, actor: DISPATCHER_NAME, desc: `الشحنة مع المندوب ${deliveryDriver.name}` });
     };
     const goFail = () => {
       step(60, 300);
@@ -431,7 +478,7 @@ async function seed(c: pg.PoolClient) {
                $41,$42,$43,$44,$45,$46,$47,$48,$49,$50,$51,$52,$53) RETURNING id, tracking_no`,
       [
         tracking, merchant ? `ORD-${int(10000, 99999)}` : null, merchant?.id ?? null, sender.name, sender.phone, sender.city, sender.address, sender.lat, sender.lng,
-        recipient, phone(), zone.id, zone.name, district, `حي ${district}، ${pick(STREETS)}، مبنى ${int(1, 90)}${chance(0.4) ? `، شقة ${int(1, 20)}` : ''}`, rLat, rLng,
+        recipient, phone(), zone.id, zone.name, district, `${district}، ${street(zone.code, district)}، مبنى ${int(1, 90)}${chance(0.4) ? `، شقة ${int(1, 20)}` : ''}`, rLat, rLng,
         chance(0.2) ? pick(['الاتصال قبل الوصول بـ 15 دقيقة', 'التسليم للحارس', 'بعد الساعة 4 عصراً', 'البوابة الخلفية']) : null,
         branchId[originCode], currentBranch ? branchId[currentBranch] : null, branchId[destCode], service, cod > 0 ? 'cod' : merchant ? 'prepaid' : chance(0.3) ? 'receiver_pays' : 'prepaid',
         cod, price.shipping, price.codFee, price.vat, price.total, cod || int(50, 600), weight, chance(0.85) ? 1 : int(2, 4), merchant?.content ?? pick(CONTENTS), chance(0.1),
@@ -509,10 +556,10 @@ async function seed(c: pg.PoolClient) {
     return { run, ordered };
   };
 
-  // in-progress delivery runs: RUH ×3, JED ×1, DMM ×1
+  // in-progress delivery runs: Tripoli ×3, Zawiya ×1, Misrata ×1
   const ofd = liveBuckets.ofd;
   const deliveredToday = created.filter((s) => s.final === 'delivered' && s.daysAgo === 0);
-  const plan: [string, number][] = [['RUH', 3], ['JED', 1], ['DMM', 1]];
+  const plan: [string, number][] = [['TIP', 3], ['ZAW', 1], ['MRA', 1]];
   for (const [br, count] of plan) {
     const drvs = driversOf(br).filter((d) => d.id !== pendingDrv.id).slice(0, count);
     for (const drv of drvs) {
@@ -527,7 +574,7 @@ async function seed(c: pg.PoolClient) {
         const s = [...mine, ...doneToday].find((x) => x.id === o.id)!;
         const isDone = doneToday.includes(s);
         await c.query(`UPDATE shipments SET status=$1, out_for_delivery_at=$2, current_branch_id=$3 WHERE id=$4`, [isDone ? 'delivered' : 'out_for_delivery', startAt, branchId[br], s.id]);
-        ev(s.id, 'out_for_delivery', PUB.out_for_delivery, startAt, { user: dispatcherId, actor: 'لمى السبيعي', desc: `الشحنة مع المندوب ${drv.name}` });
+        ev(s.id, 'out_for_delivery', PUB.out_for_delivery, startAt, { user: dispatcherId, actor: DISPATCHER_NAME, desc: `الشحنة مع المندوب ${drv.name}` });
         await c.query(`INSERT INTO message_log(shipment_id, channel, to_phone, template, body, status, created_at) SELECT id, 'sms', recipient_phone, 'out_for_delivery',
           'مرحباً ' || split_part(recipient_name,' ',1) || '، شحنتك ' || tracking_no || ' خرجت للتوصيل مع المندوب ${drv.name.split(' ')[0]}. رمز الاستلام: ' || otp_code, 'simulated', $2 FROM shipments WHERE id=$1`, [s.id, startAt]);
         if (isDone) {
@@ -554,29 +601,29 @@ async function seed(c: pg.PoolClient) {
   // leftover out-for-delivery plans that got no run → keep them ready in the hub
   for (const s of ofd.filter((s) => !s.assigned)) liveBuckets.ready.push(s);
   for (const s of deliveredToday.filter((s) => !s.assigned)) {
-    const drv = pick(driversOf(s.destCode).length ? driversOf(s.destCode) : driversOf('RUH'));
+    const drv = pick(driversOf(s.destCode).length ? driversOf(s.destCode) : driversOf('TIP'));
     const at = addMinutes(now, -int(30, 200));
     await c.query(`UPDATE shipments SET status='delivered', delivered_at=$1::timestamptz, out_for_delivery_at=$2, driver_id=$3, received_by=recipient_name, pod_method='signature', cod_status=CASE WHEN cod_amount>0 THEN 'collected' ELSE 'none' END, cod_collected_at=CASE WHEN cod_amount>0 THEN $1::timestamptz END WHERE id=$4`, [at, addMinutes(at, -90), drv.id, s.id]);
     ev(s.id, 'out_for_delivery', PUB.out_for_delivery, addMinutes(at, -90), { desc: `الشحنة مع المندوب ${drv.name}` });
     ev(s.id, 'delivered', PUB.delivered, at, { user: drv.id, actor: drv.name, desc: `استلمها: ${s.recipient}`, lat: s.lat, lng: s.lng });
   }
-  // a planned run (not started) in Riyadh
-  const plannedDrv = driversOf('RUH')[3];
-  const plannedList = liveBuckets.planned.filter((s) => s.destCode === 'RUH');
+  // a planned run (not started) in Tripoli
+  const plannedDrv = driversOf('TIP')[3];
+  const plannedList = liveBuckets.planned.filter((s) => s.destCode === 'TIP');
   if (plannedList.length) await runIns('delivery', 'planned', plannedDrv, plannedList, null);
-  for (const s of liveBuckets.planned.filter((s) => s.destCode !== 'RUH')) liveBuckets.ready.push(s);
+  for (const s of liveBuckets.planned.filter((s) => s.destCode !== 'TIP')) liveBuckets.ready.push(s);
 
-  // pickup run in progress (Riyadh merchant parcels)
+  // pickup run in progress (Tripoli merchant parcels)
   const pickupList = liveBuckets.pickup;
-  const pickupDrv = driversOf('RUH')[5];
+  const pickupDrv = driversOf('TIP')[5];
   for (const s of pickupList) {
-    ev(s.id, 'pickup_assigned', PUB.pickup_assigned, addMinutes(now, -50), { user: dispatcherId, actor: 'لمى السبيعي', desc: `تم تعيين المندوب ${pickupDrv.name} لاستلام الشحنة` });
+    ev(s.id, 'pickup_assigned', PUB.pickup_assigned, addMinutes(now, -50), { user: dispatcherId, actor: DISPATCHER_NAME, desc: `تم تعيين المندوب ${pickupDrv.name} لاستلام الشحنة` });
     await c.query(`UPDATE shipments SET status='pickup_assigned', current_branch_id=NULL WHERE id=$1`, [s.id]);
   }
   if (pickupList.length) {
     await runIns('pickup', 'in_progress', pickupDrv, pickupList, 45);
-    const g = branchGeo.RUH;
-    await c.query(`UPDATE drivers SET status='on_route', last_lat=$1, last_lng=$2, last_seen_at=now() WHERE user_id=$3`, [g.lat + 0.03, g.lng - 0.02, pickupDrv.id]);
+    const g = branchGeo.TIP;
+    await c.query(`UPDATE drivers SET status='on_route', last_lat=$1, last_lng=$2, last_seen_at=now() WHERE user_id=$3`, [g.lat + 0.012, g.lng - 0.02, pickupDrv.id]);
   }
   // pickup requests
   for (const [i, m] of merchants.slice(0, 5).entries()) {
@@ -606,7 +653,7 @@ async function seed(c: pg.PoolClient) {
   // ---------- tickets ----------
   const TK = [
     { cat: 'delay', subj: 'تأخر وصول الشحنة عن الموعد', body: 'السلام عليكم، الشحنة متأخرة يومين عن الموعد المتوقع، أرجو الإفادة.', status: 'open', pr: 'high' },
-    { cat: 'address_change', subj: 'تعديل عنوان التسليم', body: 'العميل يطلب تغيير العنوان إلى حي الياسمين بدلاً من النرجس.', status: 'in_progress', pr: 'normal' },
+    { cat: 'address_change', subj: 'تعديل عنوان التسليم', body: 'العميل يطلب تغيير العنوان إلى حي الأندلس بدلاً من قرقارش.', status: 'in_progress', pr: 'normal' },
     { cat: 'cod', subj: 'استفسار عن مبالغ التحصيل للأسبوع الماضي', body: 'نرجو إرسال كشف التسوية للأسبوع الماضي مع تفاصيل الشحنات.', status: 'resolved', pr: 'normal' },
     { cat: 'damage', subj: 'وصول الطرد بتغليف متضرر', body: 'أفاد العميل بأن الكرتون كان مبللاً عند الاستلام.', status: 'open', pr: 'high' },
     { cat: 'driver', subj: 'شكر للمندوب', body: 'نشكر المندوب على التعامل الراقي والسرعة.', status: 'closed', pr: 'low' },
@@ -624,10 +671,10 @@ async function seed(c: pg.PoolClient) {
     );
     await c.query(`INSERT INTO ticket_messages(ticket_id, author_name, body, created_at) VALUES ($1,$2,$3,$4)`, [tk.id, m.contact_name, t.body, at]);
     if (t.status !== 'open') {
-      await c.query(`INSERT INTO ticket_messages(ticket_id, user_id, author_name, body, created_at) VALUES ($1,$2,'دانة الحربي',$3,$4)`, [
-        tk.id, supportId, 'شكراً لتواصلك، تمت مراجعة الحالة مع فريق العمليات وسنوافيك بالتحديث خلال ساعات.', addMinutes(at, 45),
+      await c.query(`INSERT INTO ticket_messages(ticket_id, user_id, author_name, body, created_at) VALUES ($1,$2,$5,$3,$4)`, [
+        tk.id, supportId, 'شكراً لتواصلك، تمت مراجعة الحالة مع فريق العمليات وسنوافيك بالتحديث خلال ساعات.', addMinutes(at, 45), SUPPORT_NAME,
       ]);
-      await c.query(`INSERT INTO ticket_messages(ticket_id, user_id, author_name, body, internal, created_at) VALUES ($1,$2,'دانة الحربي','تم التواصل مع المندوب والمستودع للتحقق.',true,$3)`, [tk.id, supportId, addMinutes(at, 50)]);
+      await c.query(`INSERT INTO ticket_messages(ticket_id, user_id, author_name, body, internal, created_at) VALUES ($1,$2,$4,'تم التواصل مع المندوب والمستودع للتحقق.',true,$3)`, [tk.id, supportId, addMinutes(at, 50), SUPPORT_NAME]);
     }
   }
 

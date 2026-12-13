@@ -39,7 +39,7 @@ export default function PortalShipments() {
       <Tabs value={status} onChange={(v) => { setStatus(v); setPage(1); }} items={TABS} />
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-          <div className="w-full min-w-0 sm:min-w-60 sm:flex-1"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="رقم التتبع، رقم الطلب، اسم أو جوال المستلم" /></div>
+          <div className="w-full min-w-0 sm:min-w-60 sm:flex-1"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="رقم التتبع، رقم الطلب، اسم أو هاتف المستلم" /></div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
             <Input type="date" className="sm:w-40" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من تاريخ" />
             <Input type="date" className="sm:w-40" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى تاريخ" />

@@ -57,7 +57,7 @@ function UserModal({ u, onClose, onDone }: { u: any; onClose: () => void; onDone
   const roleOptions = Object.entries(ROLES).filter(([k]) => k !== 'driver' || !isNew).map(([k, v]) => [k, v.label] as [string, string]);
   const fields: FieldDef[] = [
     { k: 'name', label: 'الاسم', required: true },
-    { k: 'phone', label: 'الجوال', dir: 'ltr' },
+    { k: 'phone', label: 'الهاتف', dir: 'ltr' },
     ...(isNew ? ([{ k: 'email', label: 'البريد (اسم الدخول)', required: true, dir: 'ltr' }] as FieldDef[]) : []),
     { k: 'password', label: isNew ? 'كلمة المرور' : 'كلمة مرور جديدة', hint: isNew ? '8 أحرف على الأقل' : 'اتركها فارغة لعدم التغيير', dir: 'ltr', required: isNew },
     { k: 'role', label: 'الدور', type: 'select', options: roleOptions },

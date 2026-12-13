@@ -53,7 +53,7 @@ export default function Login() {
           <h1 className="mt-10 text-3xl font-bold text-slate-900">تسجيل الدخول</h1>
           <p className="mt-2 text-slate-500">لوحة التحكم للموظفين، تطبيق المندوب، وبوابة المتاجر — من مكان واحد.</p>
           <form onSubmit={submit} className="mt-8 space-y-4">
-            <Field label="البريد الإلكتروني أو رقم الجوال">
+            <Field label="البريد الإلكتروني أو رقم الهاتف">
               <Input icon={<Mail className="size-4" />} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required className="ltr text-right" />
             </Field>
             <Field label="كلمة المرور">

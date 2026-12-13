@@ -243,3 +243,14 @@ export function computePrice(p: PriceInput) {
   const r = (n: number) => Math.round(n * 100) / 100;
   return { shipping: r(shipping), discount: r(discount), codFee: r(codFee), vat: r(vat), total: r(subtotal + vat), extraKg };
 }
+
+/** Normalises a city / zone name for matching ("طرابلس - غرب" ≡ "طرابلس — غرب" ≡ "طرابلس-غرب"). */
+export const zoneKey = (s: string) =>
+  String(s ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[‐-―−-]+/g, '-')
+    .replace(/[ـً-ْ]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/\s*-\s*/g, '-')
+    .replace(/\s+/g, ' ');

@@ -39,7 +39,7 @@ export default function TicketDetail() {
               <KV label="المصدر">{TICKET_SOURCE[t.source] || t.source}</KV>
               {t.merchant_name && <KV label="العميل"><Link to={`/app/merchants/${t.merchant_id}`} className="text-brand-700 hover:underline">{t.merchant_name}</Link></KV>}
               {t.contact_name && <KV label="المتصل">{t.contact_name}</KV>}
-              {t.contact_phone && <KV label="الجوال"><a href={telHref(t.contact_phone)} className="ltr num flex items-center gap-1 text-brand-700"><Phone className="size-3.5" />{t.contact_phone}</a></KV>}
+              {t.contact_phone && <KV label="الهاتف"><a href={telHref(t.contact_phone)} className="ltr num flex items-center gap-1 text-brand-700"><Phone className="size-3.5" />{t.contact_phone}</a></KV>}
               {t.tracking_no && <KV label="الشحنة"><span className="flex items-center gap-2"><Link to={`/app/shipments/${t.shipment_id}`} className="ltr num text-brand-700 hover:underline">{t.tracking_no}</Link><StatusBadge status={t.shipment_status} size="sm" /></span></KV>}
               {t.resolved_at && <KV label="أُغلقت">{dateTime(t.resolved_at)}</KV>}
             </div>

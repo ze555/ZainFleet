@@ -69,7 +69,7 @@ export default function ShipmentForm({ mode, initial, onCreated }: ShipmentFormP
                 </Select>
               </Field>
               <Field label="اسم المرسل" required><Input value={f.sender_name} onChange={(e) => set('sender_name', e.target.value)} /></Field>
-              <Field label="جوال المرسل" required><Input dir="ltr" value={f.sender_phone} onChange={(e) => set('sender_phone', e.target.value)} placeholder="05xxxxxxxx" /></Field>
+              <Field label="هاتف المرسل" required><Input dir="ltr" value={f.sender_phone} onChange={(e) => set('sender_phone', e.target.value)} placeholder="09xxxxxxxx" /></Field>
               <Field label="مدينة المرسل"><Input value={f.sender_city} onChange={(e) => set('sender_city', e.target.value)} /></Field>
               <Field label="عنوان المرسل"><Input value={f.sender_address} onChange={(e) => set('sender_address', e.target.value)} /></Field>
               <Field label="فرع الاستلام">
@@ -91,8 +91,8 @@ export default function ShipmentForm({ mode, initial, onCreated }: ShipmentFormP
         <Card title={<span className="flex items-center gap-2"><User className="size-4 text-brand-600" />المستلم</span>}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="اسم المستلم" required><Input value={f.recipient_name} onChange={(e) => set('recipient_name', e.target.value)} /></Field>
-            <Field label="جوال المستلم" required hint="سيصله رابط التتبع برسالة SMS"><Input dir="ltr" value={f.recipient_phone} onChange={(e) => set('recipient_phone', e.target.value)} placeholder="05xxxxxxxx" /></Field>
-            <Field label="جوال بديل"><Input dir="ltr" value={f.recipient_phone2} onChange={(e) => set('recipient_phone2', e.target.value)} /></Field>
+            <Field label="هاتف المستلم" required hint="سيصله رابط التتبع برسالة SMS"><Input dir="ltr" value={f.recipient_phone} onChange={(e) => set('recipient_phone', e.target.value)} placeholder="09xxxxxxxx" /></Field>
+            <Field label="هاتف بديل"><Input dir="ltr" value={f.recipient_phone2} onChange={(e) => set('recipient_phone2', e.target.value)} /></Field>
             <Field label="رقم الطلب / المرجع"><Input value={f.reference} onChange={(e) => set('reference', e.target.value)} placeholder="مثال: ORD-1234" /></Field>
           </div>
         </Card>
@@ -158,7 +158,7 @@ export default function ShipmentForm({ mode, initial, onCreated }: ShipmentFormP
               <div className="flex justify-between"><dt className="text-slate-500">رسوم الشحن</dt><dd className="num">{money(quote.shipping)}</dd></div>
               {quote.discount > 0 && <div className="flex justify-between text-emerald-700"><dt>خصم العميل</dt><dd className="num">−{money(quote.discount)}</dd></div>}
               {quote.codFee > 0 && <div className="flex justify-between"><dt className="text-slate-500">رسوم التحصيل</dt><dd className="num">{money(quote.codFee)}</dd></div>}
-              <div className="flex justify-between"><dt className="text-slate-500">ضريبة القيمة المضافة</dt><dd className="num">{money(quote.vat)}</dd></div>
+              {Number(quote.vat) > 0 && <div className="flex justify-between"><dt className="text-slate-500">الضريبة</dt><dd className="num">{money(quote.vat)}</dd></div>}
               <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900"><dt>الإجمالي</dt><dd className="num">{money(quote.total)}</dd></div>
               <p className="pt-1 text-xs text-slate-500">مدة التوصيل المتوقعة: {quote.slaDays === 0 ? 'نفس اليوم' : `${quote.slaDays} يوم عمل`}</p>
             </dl>

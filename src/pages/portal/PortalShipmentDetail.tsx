@@ -45,7 +45,7 @@ export default function PortalShipmentDetail() {
           <Card title="المستلم">
             <div className="space-y-2.5">
               <KV label="الاسم">{s.recipient_name}</KV>
-              <KV label="الجوال"><span className="ltr num">{s.recipient_phone}</span></KV>
+              <KV label="الهاتف"><span className="ltr num">{s.recipient_phone}</span></KV>
               <KV label="العنوان">{s.zone_name}، {s.recipient_district} — {s.recipient_address}</KV>
               {s.delivery_instructions && <KV label="تعليمات">{s.delivery_instructions}</KV>}
             </div>
@@ -57,7 +57,7 @@ export default function PortalShipmentDetail() {
               <KV label="الطرد">{s.pieces} قطعة • {s.weight_kg} كجم {s.content_desc && `• ${s.content_desc}`}</KV>
               <KV label="الدفع">{PAYMENT_TYPES[s.payment_type as keyof typeof PAYMENT_TYPES].label}</KV>
               {s.cod_amount > 0 && <KV label="مبلغ التحصيل"><span className="num font-bold">{money(s.cod_amount)}</span> <Badge tone={s.cod_status === 'settled' ? 'emerald' : 'amber'}>{COD_STATUS[s.cod_status as keyof typeof COD_STATUS]}</Badge></KV>}
-              <KV label="رسوم الشحن">{money(s.total_fee)} <span className="text-xs text-slate-400">(شامل الضريبة)</span></KV>
+              <KV label="رسوم الشحن">{money(s.total_fee)}{Number(s.vat_amount) > 0 && <span className="text-xs text-slate-400"> (شامل الضريبة)</span>}</KV>
               {s.driver_name && <KV label="المندوب">{s.driver_name}</KV>}
               {s.status === 'delivered' && <KV label="التسليم">{dateTime(s.delivered_at)} — {s.received_by || s.recipient_name}</KV>}
               {s.rating && <KV label="تقييم المستلم"><span className="text-amber-500">{'★'.repeat(s.rating)}</span></KV>}
@@ -79,7 +79,7 @@ function EditModal({ open, s, onClose, onDone }: { open: boolean; s: any; onClos
     <Modal open={open} onClose={onClose} title="تعديل بيانات التوصيل" footer={<Button loading={busy} disabled={!Object.keys(f).length} onClick={async () => { if (await run(() => patch(`/portal/shipments/${s.id}`, f), 'تم الحفظ')) { setF({}); onDone(); } }}>حفظ</Button>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="اسم المستلم"><Input value={v('recipient_name')} onChange={(e) => set('recipient_name', e.target.value)} /></Field>
-        <Field label="الجوال"><Input dir="ltr" value={v('recipient_phone')} onChange={(e) => set('recipient_phone', e.target.value)} /></Field>
+        <Field label="الهاتف"><Input dir="ltr" value={v('recipient_phone')} onChange={(e) => set('recipient_phone', e.target.value)} /></Field>
         <Field label="الحي"><Input value={v('recipient_district')} onChange={(e) => set('recipient_district', e.target.value)} /></Field>
         <Field label="المرجع"><Input value={v('reference')} onChange={(e) => set('reference', e.target.value)} /></Field>
         <Field label="العنوان" className="sm:col-span-2"><Textarea rows={2} value={v('recipient_address')} onChange={(e) => set('recipient_address', e.target.value)} /></Field>

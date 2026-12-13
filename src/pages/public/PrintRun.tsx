@@ -57,7 +57,7 @@ export default function PrintRun() {
         <table className="w-full min-w-[600px] print:min-w-0">
           <thead>
             <tr className="bg-slate-800 text-white">
-              <th className="p-2 text-right">#</th><th className="p-2 text-right">رقم الشحنة</th><th className="p-2 text-right">المستلم / الجوال</th>
+              <th className="p-2 text-right">#</th><th className="p-2 text-right">رقم الشحنة</th><th className="p-2 text-right">المستلم / الهاتف</th>
               <th className="p-2 text-right">العنوان</th><th className="p-2 text-left">التحصيل</th><th className="w-28 p-2 text-right">التوقيع / الملاحظة</th>
             </tr>
           </thead>

@@ -137,13 +137,13 @@ async function heartbeat() {
     const m = await one(`SELECT * FROM merchants WHERE status='active' ORDER BY random() LIMIT 1`);
     const z = await one(`SELECT id FROM zones WHERE active ORDER BY random() LIMIT 1`);
     if (m && z) {
-      const names = ['سارة العتيبي', 'محمد الشهري', 'نورة القحطاني', 'عبدالله الدوسري', 'ريم الحربي', 'خالد الزهراني', 'هند المطيري', 'فيصل الغامدي'];
+      const names = ['سارة الطرابلسي', 'محمد المصراتي', 'فاطمة الزاوي', 'علي الغرياني', 'ريم الفيتوري', 'خالد الترهوني', 'هاجر الشريف', 'عبدالسلام القماطي'];
       const cod = Math.random() < 0.6 ? Math.round(80 + Math.random() * 600) : 0;
       await createShipment(
         {
           merchant_id: m.id, sender_name: m.name, sender_phone: m.phone, sender_city: m.city, sender_address: m.address, sender_lat: m.lat, sender_lng: m.lng,
-          recipient_name: names[Math.floor(Math.random() * names.length)], recipient_phone: `05${Math.floor(10000000 + Math.random() * 89999999)}`, zone_id: z.id,
-          recipient_address: 'حي النرجس، شارع 15، فيلا 8', service_type: Math.random() < 0.2 ? 'express' : 'standard', payment_type: cod ? 'cod' : 'prepaid',
+          recipient_name: names[Math.floor(Math.random() * names.length)], recipient_phone: `09${[1, 2, 3, 4][Math.floor(Math.random() * 4)]}${Math.floor(1000000 + Math.random() * 8999999)}`, zone_id: z.id,
+          recipient_address: 'شارع رئيسي، منزل 8، بجوار المسجد', service_type: Math.random() < 0.2 ? 'express' : 'standard', payment_type: cod ? 'cod' : 'prepaid',
           cod_amount: cod, declared_value: cod || 150, weight_kg: Math.round((0.5 + Math.random() * 5) * 10) / 10, pieces: 1, fragile: false,
           content_desc: 'طلب متجر إلكتروني', reference: `WEB-${Math.floor(Math.random() * 900000 + 100000)}`,
         },

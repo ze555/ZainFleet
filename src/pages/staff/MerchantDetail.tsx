@@ -92,7 +92,7 @@ export default function MerchantDetail() {
       <Modal open={userOpen} onClose={() => setUserOpen(false)} title="مستخدم بوابة جديد" footer={<Button loading={busy} onClick={async () => { if (await run(() => post(`/merchants/${m.id}/users`, u), 'تمت الإضافة')) { setUserOpen(false); setU({ name: '', email: '', phone: '', password: '' }); reload(); } }}>إضافة</Button>}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="الاسم"><Input value={u.name} onChange={(e) => setU({ ...u, name: e.target.value })} /></Field>
-          <Field label="الجوال"><Input dir="ltr" value={u.phone} onChange={(e) => setU({ ...u, phone: e.target.value })} /></Field>
+          <Field label="الهاتف"><Input dir="ltr" value={u.phone} onChange={(e) => setU({ ...u, phone: e.target.value })} /></Field>
           <Field label="البريد"><Input dir="ltr" value={u.email} onChange={(e) => setU({ ...u, email: e.target.value })} /></Field>
           <Field label="كلمة المرور"><Input dir="ltr" value={u.password} onChange={(e) => setU({ ...u, password: e.target.value })} /></Field>
         </div>

@@ -17,7 +17,7 @@ export default function Messages() {
     <div className="space-y-5">
       <PageHeader title="سجل الرسائل" subtitle="الرسائل النصية المرسلة للمستلمين (SMS / واتساب)" />
       <Card padded={false}>
-        <div className="border-b border-slate-100 p-3"><div className="w-72"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="الجوال أو رقم التتبع" /></div></div>
+        <div className="border-b border-slate-100 p-3"><div className="w-72"><Input icon={<Search className="size-4" />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="الهاتف أو رقم التتبع" /></div></div>
         {!data ? <Loading /> : !data.length ? <Empty /> : (
           <Table>
             <thead><tr><Th>الوقت</Th><Th>إلى</Th><Th>الشحنة</Th><Th>القالب</Th><Th>النص</Th><Th>الحالة</Th></tr></thead>

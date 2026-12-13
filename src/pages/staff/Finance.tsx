@@ -21,7 +21,7 @@ export default function Finance() {
         <Stat label="نقد لدى المندوبين" value={money(s.cod_with_drivers)} icon={<Wallet className="size-5" />} tone="amber" sub={s.pendingHandovers.n ? `${s.pendingHandovers.n} توريد بانتظار التأكيد` : 'لا توريدات معلقة'} />
         <Stat label="في الخزينة (مستحق للعملاء)" value={money(s.cod_in_treasury)} icon={<Landmark className="size-5" />} tone="sky" />
         <Stat label="تسويات غير مدفوعة" value={money(s.unpaidSettlements.amount)} icon={<FileText className="size-5" />} tone="rose" sub={`${s.unpaidSettlements.n} كشف`} />
-        <Stat label="إيراد الشحن هذا الشهر" value={money(s.revenue_month)} icon={<Banknote className="size-5" />} tone="emerald" sub={`ضريبة: ${money(s.vat_month)}`} />
+        <Stat label="إيراد الشحن هذا الشهر" value={money(s.revenue_month)} icon={<Banknote className="size-5" />} tone="emerald" sub={Number(s.vat_month) > 0 ? `ضريبة: ${money(s.vat_month)}` : undefined} />
       </div>
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
         <Card title="الإيراد والتحصيل الشهري" subtitle="آخر 6 أشهر — حسب تاريخ التسليم">

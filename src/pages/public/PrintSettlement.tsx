@@ -80,7 +80,7 @@ export default function PrintSettlement() {
           <div className="flex justify-between"><span>(−) رسوم الشحن والتحصيل</span><b className="num">{money(s.fees_total)}</b></div>
           <div className="flex justify-between border-t border-slate-300 pt-2 text-base"><span className="font-bold">صافي المستحق</span><b className="num text-brand-700">{money(s.net_amount)}</b></div>
         </div>
-        <p className="mt-10 text-center text-[11px] text-slate-400">الرقم الضريبي: {c?.vat_number} • السجل التجاري: {c?.cr_number} — هذا الكشف صادر إلكترونياً من نظام {c?.name}</p>
+        <p className="mt-10 text-center text-[11px] text-slate-400">{[c?.cr_number && `السجل التجاري: ${c.cr_number}`, c?.vat_number && `الرقم الضريبي: ${c.vat_number}`].filter(Boolean).join(' • ')}{(c?.cr_number || c?.vat_number) && ' — '}هذا الكشف صادر إلكترونياً من نظام {c?.name}</p>
       </div>
     </div>
   );

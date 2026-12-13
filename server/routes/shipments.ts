@@ -6,7 +6,7 @@ import { audit } from '../services/audit.js';
 import { createShipment, maybeCompleteRun, newOtp, quote, transition, type ShipmentInput } from '../services/shipments.js';
 import { listShipments, shipmentDetail, type ShipmentFilters } from '../services/queries.js';
 import { publish } from '../lib/events.js';
-import { STATUS_META, SHIPMENT_STATUSES, SERVICE_TYPES, PAYMENT_TYPES, COD_STATUS, type ShipmentStatus, can } from '../../shared/domain.js';
+import { STATUS_META, SHIPMENT_STATUSES, SERVICE_TYPES, PAYMENT_TYPES, COD_STATUS, type ShipmentStatus, can, zoneKey } from '../../shared/domain.js';
 
 export const shipmentsRouter = Router();
 
@@ -159,7 +159,8 @@ export async function importShipments(rows: any[], req: Request, merchantId: num
     const r = { ...rows[i] };
     try {
       if (!r.zone_id && r.city) {
-        const z = zones.find((z) => z.name === String(r.city).trim() || z.code.toLowerCase() === String(r.city).trim().toLowerCase());
+        const key = zoneKey(String(r.city));
+        const z = zones.find((z) => zoneKey(z.name) === key || zoneKey(z.code) === key);
         if (!z) throw bad(`المدينة "${r.city}" غير مغطاة`);
         r.zone_id = z.id;
       }

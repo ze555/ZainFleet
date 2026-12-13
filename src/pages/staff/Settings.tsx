@@ -29,7 +29,7 @@ export default function Settings() {
             { k: 'name', label: 'اسم الشركة' }, { k: 'name_en', label: 'الاسم بالإنجليزية', dir: 'ltr' }, { k: 'tagline', label: 'الشعار النصي' },
             { k: 'phone', label: 'الرقم الموحد', dir: 'ltr' }, { k: 'whatsapp', label: 'واتساب (بالصيغة الدولية)', dir: 'ltr' }, { k: 'email', label: 'البريد', dir: 'ltr' },
             { k: 'address', label: 'العنوان' }, { k: 'website', label: 'الموقع', dir: 'ltr' }, { k: 'working_hours', label: 'ساعات العمل' },
-            { k: 'cr_number', label: 'السجل التجاري', dir: 'ltr' }, { k: 'vat_number', label: 'الرقم الضريبي', dir: 'ltr' }, { k: 'currency', label: 'العملة' },
+            { k: 'cr_number', label: 'السجل التجاري', dir: 'ltr' }, { k: 'vat_number', label: 'الرقم الضريبي (اختياري)', dir: 'ltr' }, { k: 'currency', label: 'العملة' },
             { k: 'public_url', label: 'الرابط العام للنظام', dir: 'ltr', hint: 'يُستخدم في روابط التتبع المرسلة بالرسائل، مثال: https://track.company.com' },
           ]} />
         </Card>
@@ -38,7 +38,7 @@ export default function Settings() {
         <Card>
           <FormGrid value={f} onChange={set} fields={[
             { k: 'tracking_prefix', label: 'بادئة رقم التتبع', dir: 'ltr', hint: 'حروف إنجليزية فقط (حتى 4)' },
-            { k: 'vat_pct', label: 'نسبة ضريبة القيمة المضافة %', type: 'number' },
+            { k: 'vat_pct', label: 'نسبة الضريبة على الشحن % (0 = بدون ضريبة)', type: 'number' },
             { k: 'max_attempts', label: 'أقصى عدد لمحاولات التسليم', type: 'number' },
             { k: 'require_otp', label: 'إلزام رمز التحقق OTP عند التسليم', type: 'toggle', hint: 'لا يستطيع المندوب التسليم إلا بإدخال الرمز المرسل للمستلم' },
             { k: 'allow_recipient_confirm', label: 'السماح للمستلم بتأكيد الاستلام من صفحة التتبع', type: 'toggle' },

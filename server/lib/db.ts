@@ -10,7 +10,7 @@ types.setTypeParser(20, (v) => (v === null ? null : parseInt(v, 10)) as any);
 // Keep DATE columns as plain YYYY-MM-DD strings (no timezone shifting).
 types.setTypeParser(1082, (v) => v);
 
-export const APP_TZ = process.env.APP_TIMEZONE || process.env.TZ || 'Asia/Riyadh';
+export const APP_TZ = process.env.APP_TIMEZONE || process.env.TZ || 'Africa/Tripoli';
 const connectionString = process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/shipping';
 const needsSsl = /sslmode=require/.test(connectionString) || process.env.PGSSL === 'true';
 

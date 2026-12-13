@@ -23,7 +23,7 @@ export default function Vehicles() {
       {alerts.length > 0 && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <p className="mb-1 flex items-center gap-2 font-semibold"><Wrench className="size-4" />وثائق تنتهي خلال 30 يوماً</p>
-          {alerts.map((v) => <p key={v.id}>• {v.plate}: {soon(v.insurance_expiry) && `التأمين ${date(v.insurance_expiry)} `}{soon(v.license_expiry) && `الاستمارة ${date(v.license_expiry)}`}</p>)}
+          {alerts.map((v) => <p key={v.id}>• {v.plate}: {soon(v.insurance_expiry) && `التأمين ${date(v.insurance_expiry)} `}{soon(v.license_expiry) && `رخصة السير ${date(v.license_expiry)}`}</p>)}
         </div>
       )}
       <Card padded={false}>
@@ -82,7 +82,7 @@ function VehicleModal({ v, onClose, onDone }: { v: any; onClose: () => void; onD
         <Field label="الفرع"><Select value={f.branch_id || ''} onChange={(e) => set('branch_id', e.target.value)}><option value="">—</option>{branches?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
         {inp('device_imei', 'IMEI جهاز التتبع', 'text', { dir: 'ltr' })}
         {inp('insurance_expiry', 'انتهاء التأمين', 'date')}
-        {inp('license_expiry', 'انتهاء الاستمارة', 'date')}
+        {inp('license_expiry', 'انتهاء رخصة السير', 'date')}
         {inp('last_service_at', 'آخر صيانة', 'date')}
       </div>
     </Modal>
