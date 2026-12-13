@@ -1,38 +1,49 @@
 {
-  "name": "zainfleet-teltonika-server",
+  "name": "zainship",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "vite build",
-    "preview": "vite preview",
-    "start": "tsx server.ts",
-    "test": "tsx test-protocol.ts",
-    "lint": "tsc --noEmit"
+    "dev": "tsx shipping/server.ts --dev --demo",
+    "build": "tsc --noEmit && vite build",
+    "preview": "npm run demo",
+    "start": "node --import tsx shipping/server.ts",
+    "test": "tsx --test shipping/tests/*.test.ts",
+    "lint": "tsc --noEmit",
+    "test:fleet": "tsx test-protocol.ts",
+    "demo": "tsx shipping/server.ts --dev --demo",
+    "dev:postgres": "tsx shipping/server.ts --dev",
+    "test:ui": "node shipping/e2e/ui.mjs"
   },
   "dependencies": {
-    "cors": "^2.8.5",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/vazirmatn": "^5.3.1",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.16.0",
+    "pg": "^8.13.1",
+    "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tsx": "^4.19.2",
-    "pg": "^8.13.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.0.0",
-    "@types/cors": "^2.8.17",
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.0",
     "@types/express": "^5.0.0",
     "@types/leaflet": "^1.9.22",
     "@types/node": "^22.10.1",
+    "@types/pg": "^8.11.10",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
-    "tailwindcss": "^4.0.0",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7",
-    "@types/pg": "^8.11.10"
+    "vite": "^6.0.7"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

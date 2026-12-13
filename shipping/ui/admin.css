@@ -1,0 +1,180 @@
+.adm-area { overflow: hidden; min-width: 0 }
+.adm-tabs, .adm-tabs button, .adm-actions, .adm-tools, .adm-profile h3, .adm-toggle,
+.adm-identity, .adm-assignment, .adm-vehicle header, .adm-log article, .adm-retry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.adm-tabs {
+  padding: 0 22px;
+  border-bottom: 1px solid var(--line);
+  gap: 24px;
+}
+.adm-tabs button {
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  padding: 17px 0;
+  font-weight: 650;
+  border-bottom: 3px solid transparent;
+  gap: 8px;
+}
+.adm-tabs button[aria-pressed=true] { border-color: var(--primary); color: var(--primary) }
+.adm-tabs button:hover { color: var(--primary) }
+.adm-tools, .adm-retry { padding: 20px 22px; flex-wrap: wrap }
+.adm-tools > .btn { margin-inline-start: auto }
+.adm-tools > .muted { font-size: 13px }
+.adm-tools > select { width: auto; min-width: 140px }
+.adm-retry { color: var(--red) }
+.adm-search { position: relative; flex: 1; min-width: 185px; max-width: 350px }
+.adm-search > svg { position: absolute; inset: 50% 14px auto auto; transform: translateY(-50%); color: var(--muted) }
+.adm-search input[type=search] { padding-right: 42px; width: 100% }
+.adm-form { display: grid; gap: 16px; min-width: 0 }
+.adm-form .field { min-width: 0 }
+.adm-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+.adm-form small { margin-top: -9px; font-size: 12px; line-height: 1.65 }
+.adm-form input[readonly], .adm-form select:disabled { color: var(--muted); background: var(--bg) }
+.adm-password { position: relative }
+.adm-password input { padding-right: 44px; width: 100% }
+.adm-password .icon-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 5px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+}
+.adm-actions { border-top: 1px solid var(--line); padding-top: 16px }
+.adm-actions .btn.primary { min-width: 110px }
+.adm-toggle { cursor: pointer; gap: 9px }
+.adm-toggle input[type=checkbox] { accent-color: var(--primary); width: 18px; height: 18px; margin: 0 }
+.adm-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 4px 10px;
+  color: var(--muted);
+  background: var(--bg);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.adm-state::before { content: ''; width: 6px; height: 6px; background: currentColor; border-radius: 50% }
+.adm-state.active { color: #087657; background: #e3f7ee }
+.adm-users th:first-child, .adm-users td:first-child { padding-inline-start: 22px }
+.adm-users td:last-child { width: 125px }
+.adm-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  background: #eaf0ff;
+  color: var(--primary);
+  font-weight: 700;
+  border-radius: 13px;
+}
+.adm-avatar.driver { background: #e3f7ee; color: #087657 }
+.adm-avatar.customer, .adm-avatar.warehouse { background: #fff4df; color: #a56011 }
+.adm-avatar.finance, .adm-avatar.manager { background: #f0eaff; color: #6a48c7 }
+.adm-identity div, .adm-vehicle header div, .adm-log article div {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.adm-identity b, .adm-vehicle b, .adm-log b { font-weight: 650 }
+.adm-identity .muted, .adm-vehicle header .muted, .adm-log .muted { font-size: 12px }
+.adm-log article { padding: 13px 22px; border-top: 1px solid var(--line) }
+.adm-log time { margin-inline-start: auto; color: var(--muted); font-size: 13px }
+.adm-log svg { color: var(--primary); flex-shrink: 0 }
+.adm-fleet {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(290px,100%),1fr));
+}
+.adm-vehicle { padding: 20px }
+.adm-vehicle header .icon-btn { margin-inline-start: auto }
+.adm-assignment { margin: 20px 0; justify-content: space-between; font-size: 13px; overflow-wrap: anywhere }
+.adm-vehicle details, .adm-idle { border-top: 1px solid var(--line); padding-top: 14px; font-size: 13px }
+.adm-vehicle summary { cursor: pointer; color: var(--primary); font-weight: 600 }
+.adm-vehicle details button {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.adm-vehicle details button span { margin-inline-start: auto }
+.adm-vehicle details button:hover { color: var(--primary) }
+.adm-idle { color: var(--muted) }
+.adm-profile {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) 3fr;
+  gap: 20px;
+  align-items: start;
+  max-width: 960px;
+}
+.adm-profile .card { padding: clamp(16px, 2.1vw, 28px); min-width: 0 }
+.adm-profile h3 { margin: 0; font-size: 17px; gap: 9px }
+.adm-profile h3 svg { color: var(--primary) }
+.adm-profile .adm-identity { margin-bottom: 20px; border-bottom: 1px solid var(--line); padding-bottom: 20px }
+.adm-profile .adm-identity b { font-size: 19px }
+.adm-profile .adm-avatar { width: 52px; height: 52px; font-size: 19px }
+.adm-profile p { margin: 12px 0 0; line-height: 1.8 }
+@media (max-width: 800px) {
+  .adm-profile { grid-template-columns: 1fr; gap: 14px }
+  .adm-search { max-width: none }
+  .adm-users, .adm-users tbody { display: block; min-width: 0 }
+  .adm-users thead { display: none }
+  .adm-users tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 5px 12px;
+    align-items: center;
+    padding: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .adm-users tr td:nth-child(n) {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    width: auto;
+    min-width: 0;
+  }
+  .adm-users td:nth-child(4) { grid-area: 1 / 2; justify-self: end }
+  .adm-users td:last-child { grid-area: 2 / 2 / 4; justify-self: end }
+  .adm-users td:nth-child(2), .adm-users td:nth-child(3) {
+    grid-column: 1;
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  .adm-tools, .adm-retry { padding: 14px; gap: 10px }
+  .adm-tools > select { flex: 1; min-width: 0 }
+  .adm-tools > .btn { padding-inline: 12px }
+  .adm-tabs { padding-inline: 14px; gap: 16px }
+  .adm-tabs button { gap: 6px; font-size: 13px }
+  .adm-search { flex-basis: 100% }
+  .adm-log article { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; padding: 13px 15px }
+  .adm-log time { grid-column: 2; margin: 0; font-size: 12px }
+}
+@media (max-width: 420px) {
+  .adm-pair { grid-template-columns: 1fr }
+  .adm-identity { gap: 8px }
+}

@@ -1,0 +1,214 @@
+.trk-map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 15px;
+}
+.trk-canvas { height: clamp(225px, 34vh, 380px); background-color: #eaf0ef; z-index: 0; }
+.trk-marker { background: #066fda; border-radius: 50%; border: 4px solid white; box-shadow: 0 2px 5px #00294d4d, 0 0 0 15px #066fda2b; }
+.trk-map .leaflet-control-zoom { border: none; }
+.trk-map .leaflet-control-zoom a { width: 34px; height: 34px; line-height: 34px; }
+.trk-map-link, .trk-center, .trk-tile-error {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: white;
+  color: #193348;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 1px 5px #002d4a38;
+}
+.trk-map-link { top: 10px; right: 10px; }
+.trk-map-link:hover, .trk-center:hover { color: #0156ac; background: #ebf4ff; }
+.trk-center { top: 87px; left: 10px; width: 34px; padding: 0; cursor: pointer; }
+.trk-tile-error { right: 12px; left: 12px; bottom: 23px; flex-wrap: wrap; text-align: center; color: #8c4a0c; }
+
+/* Public tracking, location sharing and the two shipment inboxes. */
+.trk-public { min-height: 100dvh; color: var(--ink); background: var(--bg); }
+.trk-public > header { background: var(--surface); border-bottom: 1px solid var(--line); }
+.trk-public > header > div, .trk-public > main { width: min(1030px, 92vw); margin: 0 auto; }
+.trk-public > header > div, .trk-head, .trk-pair, .trk-fix-caption, .trk-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.trk-public > header > div { min-height: 76px; padding-block: 10px; }
+.trk-public > main { padding: clamp(24px, 4vw, 56px) 0 70px; }
+.trk-public h1, .trk-public h2, .trk-gps h2, .trk-job h3 { margin: 0; font-weight: 750; line-height: 1.6; }
+.trk-public h1 { font-size: clamp(23px, 3vw, 30px); }
+.trk-public h2, .trk-gps h2, .trk-job h3 { font-size: 17px; }
+.trk-public .error { margin-bottom: 16px; }
+.trk-head { margin-bottom: 23px; }
+.trk-head bdi, .trk-job > .trk-pair bdi { font-size: 13px; letter-spacing: .03em; font-weight: 700; color: var(--muted); }
+.trk-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.trk-public .card, .trk-gps, .trk-job { min-width: 0; padding: clamp(18px, 3vw, 27px); overflow-wrap: anywhere; }
+.trk-search.card {
+  margin: clamp(20px, 10vh, 95px) auto 0;
+  max-width: 520px;
+  text-align: center;
+  padding: clamp(22px, 5vw, 48px);
+}
+.trk-icon {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  color: var(--primary);
+  background: #eaf0ff;
+}
+.trk-search .trk-icon { width: 70px; height: 70px; border-radius: 23px; margin-bottom: 20px; }
+.trk-search p { color: var(--muted); margin: 8px 0 27px; font-size: 15px; }
+.trk-search form { display: grid; gap: 16px; text-align: start; }
+.trk-search form :is(input, button) { min-height: 50px; }
+.trk-search .trk-actions { justify-content: center; }
+.trk-example { display: block; margin-top: 19px; font-size: 13px; color: var(--primary); }
+.trk-columns { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr); align-items: start; gap: 22px; }
+.trk-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.trk-overview.card { background: linear-gradient(215deg, #f2f6ff, var(--surface) 66%); }
+.trk-overview.trk-complete { background: linear-gradient(215deg, #e7faf3, var(--surface) 66%); }
+.trk-complete .trk-icon, .trk-sharing .trk-icon { background: #dbf8ed; color: var(--green); }
+.trk-overview h2 { margin: 15px 0 22px; font-size: clamp(18px, 2.2vw, 22px); }
+.trk-pair { font-size: 14px; }
+.trk-pair > span:not(:only-child):first-child:not(.trk-icon), .trk-driver .trk-pair > span { color: var(--muted); }
+.trk-overview .trk-pair + .trk-pair { margin-top: 10px; }
+.trk-route {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--primary);
+  padding: 16px;
+  background: #edf2ff;
+  border-radius: 12px;
+}
+.trk-overview .trk-route:not(:last-child) { margin-bottom: 18px; }
+.trk-route > span { flex: 1; min-width: 20px; border-top: 2px dashed #b4c6ff; }
+.trk-route > svg { flex-shrink: 0; }
+.trk-route b { font-size: 15px; max-width: 41%; }
+.trk-callout { padding: 15px; margin-top: 17px; border-radius: 10px; color: #8b4b09; background: #fff6e8; line-height: 1.8; }
+.trk-receipt {
+  margin-top: 20px;
+  padding-top: 20px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+.trk-receipt .error, .trk-receipt small { grid-column: 1 / -1; margin: 0; }
+.trk-receipt input { text-align: center; letter-spacing: .35em; font-size: 18px; font-weight: 650; }
+.trk-receipt small, .trk-job small { color: var(--muted); font-size: 13px; }
+.trk-driver .trk-pair { margin-bottom: 17px; }
+.trk-fix-caption { margin-top: 12px; font-size: 12px; color: var(--muted); }
+.trk-fix-caption span { display: flex; align-items: center; gap: 6px; color: var(--green); font-weight: 700; }
+.trk-fix-caption span.trk-old { color: #924908; }
+.trk-history ol { list-style: none; margin: 24px 0 0; padding: 0; }
+.trk-history li { display: flex; gap: 14px; position: relative; }
+.trk-history li:not(:last-child) { padding-bottom: 22px; }
+.trk-history li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: 0;
+  right: 12px;
+  width: 2px;
+  background: var(--line);
+}
+.trk-history li > span { flex-shrink: 0; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #eaf0ff; color: var(--primary); }
+.trk-history li:first-child { color: var(--primary); }
+.trk-history li:first-child > span { color: white; background: var(--primary); box-shadow: 0 0 0 4px #eaf0ff; }
+.trk-history strong { font-size: 15px; line-height: 26px; }
+.trk-history time { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+.trk-gps.card { display: flex; align-items: center; gap: 16px; padding: 20px; }
+.trk-gps > div { flex: 1; }
+.trk-gps p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.trk-gps p[role="status"] { color: var(--green); font-weight: 650; }
+.trk-gps .error { margin: 8px 0 0; }
+.trk-sharing.card { background: #f0fcf7; border-color: #bbe9d5; }
+.trk-toolbar input { max-width: 300px; }
+.trk-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.trk-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: var(--muted);
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.trk-tabs button[aria-pressed="true"] { background: var(--surface); border-color: var(--line); color: var(--primary); }
+.trk-tabs button:hover { color: var(--primary); }
+.trk-tabs button span { font-size: 12px; border-radius: 6px; background: #e9eefa; padding: 2px 5px; }
+.trk-jobs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.trk-job.card { padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.trk-job h3 { margin-top: 5px; }
+.trk-job p { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 14px; }
+.trk-job p > span { flex: 1; }
+.trk-job p > svg:not(:first-child) { margin-inline-start: 8px; }
+.trk-cod { color: var(--ink); font-size: 14px; }
+.trk-job .trk-actions { margin-top: auto; padding-top: 14px; }
+.trk-job .btn:first-child { flex: 1; }
+@media (max-width: 820px) {
+  .trk-columns { grid-template-columns: minmax(0, 1fr); }
+  .trk-toolbar input { max-width: 100%; }
+}
+@media (max-width: 640px) {
+  .trk-gps.card { align-items: flex-start; flex-wrap: wrap; }
+  .trk-gps button { width: 100%; }
+  .trk-receipt { grid-template-columns: 1fr; }
+  .trk-tabs button { font-size: 12px; gap: 4px; padding: 8px 6px; }
+  .trk-tabs button svg { display: none; }
+  .trk-job .btn { font-size: 13px; }
+  .trk-search input { font-size: 14px; }
+}
+
+.trk-demo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 18px;
+  border: 1px solid #f6ddac;
+  border-radius: 11px;
+  color: #874609;
+  background: #fff7e8;
+  font-size: 13px;
+  font-weight: 650;
+}
+.trk-gps .trk-warning { color: #874609; font-weight: 650; }
+.trk-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  max-width: 100%;
+  background: #ffffffe6;
+  color: #23456d;
+  padding: 1px 7px;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.trk-credit a { color: inherit; }
+.trk-tile-error { font-weight: 600; padding: 5px 8px; gap: 0 8px; bottom: 33px; }

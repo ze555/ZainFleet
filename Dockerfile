@@ -1,22 +1,23 @@
-FROM node:22-slim AS builder
+FROM node:24-bookworm-slim AS base
 WORKDIR /app
-COPY package*.json tsconfig*.json vite.config.ts index.html ./
-RUN npm install
-COPY src/ ./src/
-COPY public/ ./public/
-COPY server.ts ./
-RUN npm run build
+COPY package.json package-lock.json ./
 
-FROM node:22-slim AS runner
-WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=8080
-ENV TCP_PORT=5000
-COPY package*.json ./
-RUN npm install --omit=dev
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server.ts ./
-COPY --from=builder /app/src ./src
-COPY --from=builder /app/tsconfig*.json ./
-EXPOSE 8080 5000
-CMD ["npm", "start"]
+FROM base AS build
+COPY . .
+ARG VITE_TILE_URL
+ARG VITE_TILE_ATTRIBUTION
+# Stage only the server and built assets. Checkouts may use 0600/0700 permissions.
+RUN npm ci && npm run build \
+    && mkdir -p /release/shipping \
+    && cp package.json /release/ \
+    && mv dist /release/ \
+    && cp -R shipping/api shipping/app.ts shipping/server.ts shipping/types.ts shipping/actionRules.ts /release/shipping/ \
+    && chmod -R a+rX /release
+
+FROM base AS runtime
+ENV NODE_ENV=production PORT=8080
+RUN npm ci --omit=dev && npm cache clean --force
+COPY --from=build /release/ ./
+USER node
+EXPOSE 8080
+CMD ["node", "--import", "tsx", "shipping/server.ts"]
